@@ -6,6 +6,7 @@ import type { MapEditing } from '../components/MapView.js';
 import { selectionAfterDelete } from '../components/map/navigation.js';
 import type { SelectionState } from './useSelection.js';
 import type { AddToast } from './useToasts.js';
+import { NEW_FLOATING_TOPIC_TITLE, NEW_TOPIC_TITLE } from './constants.js';
 
 interface TopicEditingOptions {
   controller: AppController;
@@ -44,8 +45,8 @@ export function useTopicEditing({
       try {
         const { newId } =
           kind === 'child'
-            ? controller.addTopic(anchorId, 'Nuovo blocco')
-            : controller.addSiblingTopic(anchorId, 'Nuovo blocco', kind);
+            ? controller.addTopic(anchorId, NEW_TOPIC_TITLE)
+            : controller.addSiblingTopic(anchorId, NEW_TOPIC_TITLE, kind);
         selectSingle(newId);
         exitSelectionMode();
         setEditing({ id: newId, mode: 'all', isNew: true });
@@ -61,7 +62,7 @@ export function useTopicEditing({
   const createFloatingTopic = useCallback(
     (rootId: string, position: Point) => {
       try {
-        const { newId } = controller.addFloatingTopic(rootId, position, 'Blocco libero');
+        const { newId } = controller.addFloatingTopic(rootId, position, NEW_FLOATING_TOPIC_TITLE);
         selectSingle(newId);
         exitSelectionMode();
         setEditing({ id: newId, mode: 'all', isNew: true });
@@ -76,7 +77,7 @@ export function useTopicEditing({
   const handleAddChild = useCallback(
     (parentId: string) => {
       try {
-        const { newId } = controller.addTopic(parentId, 'Nuovo blocco');
+        const { newId } = controller.addTopic(parentId, NEW_TOPIC_TITLE);
         selectSingle(newId);
         exitSelectionMode();
         refreshState();

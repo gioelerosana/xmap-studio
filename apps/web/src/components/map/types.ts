@@ -28,6 +28,8 @@ export interface MapViewProps {
   onStartEdit?: (topicId: string) => void;
   onCommitEdit?: (topicId: string, text: string, exit: EditExit, runs?: TitleRun[]) => void;
   onCancelEdit?: () => void;
+  /** Immagine incollata nell'editor di un blocco col titolo ancora segnaposto: prende il posto del blocco. */
+  onPasteImageInEdit?: (topicId: string, file: File) => void;
   layout: Layout | null;
   /** Cornici del foglio, calcolate da `layoutBoundaries` sullo stesso layout. */
   boundaries?: readonly BoundaryFrame[];
@@ -63,7 +65,11 @@ export interface MapViewProps {
   onRemoveTopicKeepChildren?: (topicId: string) => void;
   onCopyTopic?: (topicId: string) => void;
   onCutTopic?: (topicId: string) => void;
-  onPasteTopic?: (targetTopicId?: string) => void;
+  /**
+   * Incolla appunti: sotto `targetTopicId` (o la selezione). Con `anchor` (menu dello sfondo) un'immagine
+   * negli appunti diventa un'immagine libera in quel punto invece di un sotto-blocco.
+   */
+  onPasteTopic?: (targetTopicId?: string, anchor?: { rootId: string; position: Point }) => void;
   onDuplicateTopic?: (topicId: string) => void;
   onStartConnectRelationship?: (topicId: string) => void;
   canPaste?: boolean;

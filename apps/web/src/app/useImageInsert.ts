@@ -3,6 +3,7 @@ import type { AppController, Point, TopicView } from '@xmap/core';
 import type { SelectionState } from './useSelection.js';
 import type { AddToast } from './useToasts.js';
 import { readImageBlob } from './readImageBlob.js';
+import { isPlaceholderTitle } from './constants.js';
 
 /** Da dove arriva l'immagine: cambia solo il messaggio di conferma. */
 export type ImageInsertSource = 'paste' | 'drop' | 'picker';
@@ -19,6 +20,14 @@ interface ImageInsertOptions {
 type DecodedImage = Awaited<ReturnType<typeof readImageBlob>>;
 
 /**
+ * Blocco appena creato e ancora vuoto (titolo segnaposto, niente figli né immagine): l'immagine
+ * incollata ne prende il posto invece di finirgli sotto come figlio. La radice resta esclusa.
+ */
+function isPlaceholderTopic(topic: TopicView): boolean {
+  return topic.depth > 0 && topic.kind === 'text' && topic.childCount === 0 && isPlaceholderTitle(topic.title);
+}
+
+/**
  * Inserimento di immagini da incolla, trascinamento o selettore file. Una sola funzione
  * decide dove va l'immagine, così i tre canali si comportano allo stesso modo.
  */
@@ -33,10 +42,26 @@ export function useImageInsert({
   const { selectedTopicIds, setSelectedTopicId, selectSingle, exitSelectionMode } = selection;
 
   const insertImage = useCallback(
-    async (file: Blob, source: ImageInsertSource) => {
+    async (file: Blob, source: ImageInsertSource, opts?: { replaceTopicId?: string }) => {
       try {
         const image: DecodedImage = await readImageBlob(file);
         const size = { width: image.width, height: image.height };
+
+        // Blocco vuoto da sostituire: indicato da chi chiama (incolla nell'editor del titolo, che
+        // ha già controllato il testo scritto) o selezionato da solo.
+        const replaceId =
+          opts?.replaceTopicId ??
+          (selectedTopic && selectedTopicIds.length <= 1 && isPlaceholderTopic(selectedTopic)
+            ? selectedTopic.id
+            : undefined);
+        if (replaceId) {
+          controller.setTopicImage(replaceId, image.bytes, image.mimeType, size, { clearTitle: true });
+          selectSingle(replaceId);
+          exitSelectionMode();
+          refreshState();
+          addToast('success', source === 'paste' ? 'Immagine incollata nel blocco' : 'Immagine inserita nel blocco');
+          return;
+        }
 
         // Un solo sommario selezionato: l'immagine diventa il contenuto del sommario stesso.
         if (selectedTopic?.group === 'summary' && selectedTopicIds.length === 1) {

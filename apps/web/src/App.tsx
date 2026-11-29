@@ -334,6 +334,7 @@ export const App: React.FC = () => {
     selection,
     setEditing,
     insertImage,
+    insertFloatingImage,
   });
 
   useClipboardEvents({
@@ -568,6 +569,10 @@ export const App: React.FC = () => {
                 onStartEdit={startEdit}
                 onCommitEdit={handleCommitEdit}
                 onCancelEdit={() => setEditing(null)}
+                onPasteImageInEdit={(topicId, file) => {
+                  setEditing(null);
+                  void insertImage(file, 'paste', { replaceTopicId: topicId });
+                }}
                 onToggleCollapse={handleToggleCollapse}
                 resourceResolver={resolveResource}
                 // In stampa e nell'export immagine la mappa si ridisegna in chiaro: colori di formule e testo sono calcolati in JS.
