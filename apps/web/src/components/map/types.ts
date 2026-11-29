@@ -28,6 +28,8 @@ export interface MapViewProps {
   onStartEdit?: (topicId: string) => void;
   onCommitEdit?: (topicId: string, text: string, exit: EditExit, runs?: TitleRun[]) => void;
   onCancelEdit?: () => void;
+  /** Immagine incollata nell'editor di un blocco col titolo ancora segnaposto: prende il posto del blocco. */
+  onPasteImageInEdit?: (topicId: string, file: File) => void;
   layout: Layout | null;
   /** Cornici del foglio, calcolate da `layoutBoundaries` sullo stesso layout. */
   boundaries?: readonly BoundaryFrame[];

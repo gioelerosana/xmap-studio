@@ -65,6 +65,7 @@ export const MapView: React.FC<MapViewProps> = ({
   onStartEdit,
   onCommitEdit,
   onCancelEdit,
+  onPasteImageInEdit,
   onAddSummary,
   canAddSummary = false,
   onCopyTopic,
@@ -486,6 +487,7 @@ export const MapView: React.FC<MapViewProps> = ({
             onCancel={() => onCancelEdit?.()}
             topicId={editing.id}
             onUnmountCommit={commitUnmountedEdit}
+            onPasteImage={onPasteImageInEdit && ((file) => onPasteImageInEdit(editing.id, file))}
           />
         </div>
       )}

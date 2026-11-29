@@ -222,6 +222,25 @@ describe('AppController: addImageTopic e setTopicImage', () => {
     await validateArchiveBytes(prepared.bytes);
   });
 
+  it('setTopicImage con clearTitle trasforma il blocco in un blocco immagine, con un solo undo', async () => {
+    const c = new AppController();
+    await c.open(await minimalXmind());
+    const { newId } = c.addTopic('r', 'Nuovo blocco');
+
+    const fakePng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x03, 0x04]);
+    const dto = c.setTopicImage(newId, fakePng, 'image/png', { width: 120, height: 80 }, { clearTitle: true });
+    const topic = dto.sheets[0].topics.find((t) => t.id === newId);
+    expect(topic?.kind).toBe('image');
+    expect(topic?.title).toBe('');
+    expect(topic?.imageSrc).toMatch(/^xap:resources\/[a-f0-9]{64}\.png$/);
+    await validateArchiveBytes((await c.prepareArchiveBytes()).bytes);
+
+    c.undo();
+    const restored = c.workbook()?.sheets[0].topics.find((t) => t.id === newId);
+    expect(restored?.title).toBe('Nuovo blocco');
+    expect(restored?.imageSrc).toBeUndefined();
+  });
+
   it('supporta l\'annullamento (undo) in un solo passaggio', async () => {
     const c = new AppController();
     await c.open(await minimalXmind());

@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { cn } from '@xmap/ui-kit';
 import type { TextStyle, TitleRun } from '@xmap/core';
+import { isPlaceholderTitle } from '../../app/constants.js';
 import { clampFontSizePx, registerInlineEditor, type InlineToggleStyle } from './editorBridge.js';
 
 export type EditExit = 'enter' | 'tab' | 'blur';
@@ -28,6 +29,11 @@ export interface NodeEditorProps {
    * Chi la riceve decide se il blocco esiste ancora; altrimenti il testo si scarta.
    */
   onUnmountCommit?: (topicId: string, text: string, runs?: TitleRun[]) => void;
+  /**
+   * Immagine incollata (senza testo negli appunti) mentre il titolo è ancora un segnaposto: l'editor
+   * si chiude senza confermare e chi la riceve mette l'immagine al posto del blocco.
+   */
+  onPasteImage?: (file: File) => void;
 }
 
 interface StyledChar {
@@ -376,6 +382,7 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
   onCancel,
   topicId,
   onUnmountCommit,
+  onPasteImage,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const done = useRef(false);
@@ -544,10 +551,19 @@ export const NodeEditor: React.FC<NodeEditorProps> = ({
     e.preventDefault();
     // Gli appunti di Windows usano CRLF: nel titolo resta solo `\n`.
     const text = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
-    if (!text) return;
-
     const el = ref.current;
     if (!el) return;
+
+    if (!text) {
+      const image = Array.from(e.clipboardData.items)
+        .find((item) => item.type.startsWith('image/'))
+        ?.getAsFile();
+      if (image && onPasteImage && isPlaceholderTitle(readContent(el).text)) {
+        done.current = true;
+        onPasteImage(image);
+      }
+      return;
+    }
 
     const offsets = getSelectionOffsets(el);
     if (!offsets) return;

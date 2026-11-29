@@ -1134,18 +1134,21 @@ export class AppController {
 
   /**
    * Imposta o sostituisce l'immagine su un blocco esistente preservando le altre chiavi di `image`.
-   * Aggiunge la risorsa all'archivio e al manifest con un solo passo di undo.
+   * Aggiunge la risorsa all'archivio e al manifest con un solo passo di undo. Con `clearTitle`
+   * il blocco diventa un blocco immagine (titolo vuoto, come quelli di `addImageTopic`).
    */
   public setTopicImage(
     topicId: string,
     bytes: Uint8Array,
     mimeType: string,
-    size: { width: number; height: number }
+    size: { width: number; height: number },
+    opts?: { clearTitle?: boolean }
   ): WorkbookDto {
     return this.editTopic(topicId, (topic, wb) => {
       if (bytes.length === 0) throw new XmapError(CODE_INVALID_INPUT, "L'immagine è vuota.");
       const resourceName = this.storeImageResource(wb, bytes, mimeType);
       setTopicImage(topic, resourceName, size);
+      if (opts?.clearTitle) setTitle(topic, '');
     });
   }
 
