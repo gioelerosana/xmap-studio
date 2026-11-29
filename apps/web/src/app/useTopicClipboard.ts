@@ -1,5 +1,5 @@
 import { useCallback, useRef, type Dispatch, type SetStateAction } from 'react';
-import type { AppController, Layout, TopicView } from '@xmap/core';
+import type { AppController, Layout, Point, TopicView } from '@xmap/core';
 import type { MapEditing } from '../components/MapView.js';
 import { selectionAfterDelete } from '../components/map/navigation.js';
 import type { SelectionState } from './useSelection.js';
@@ -50,6 +50,7 @@ interface TopicClipboardOptions {
   selection: SelectionState;
   setEditing: Dispatch<SetStateAction<MapEditing | null>>;
   insertImage: (file: Blob, source: ImageInsertSource) => Promise<void>;
+  insertFloatingImage: (rootId: string, position: Point, file?: Blob) => void;
 }
 
 /** Copia, taglia, incolla e duplica blocchi. Il payload è JSON con marcatore `xmapStudioClipboard`. */
@@ -63,6 +64,7 @@ export function useTopicClipboard({
   selection,
   setEditing,
   insertImage,
+  insertFloatingImage,
 }: TopicClipboardOptions) {
   const { selectSingle, selectMany, exitSelectionMode, selectedTopicIds } = selection;
   const inMemoryClipboard = useRef<string | null>(null);
@@ -139,10 +141,12 @@ export function useTopicClipboard({
   );
 
   const handlePasteTopic = useCallback(
-    async (targetParentId?: string) => {
+    async (targetParentId?: string, anchor?: { rootId: string; position: Point }) => {
       const image = await readClipboardImage();
       if (image) {
-        await insertImage(image, 'paste');
+        // Incolla dallo sfondo: l'immagine resta libera nel punto cliccato.
+        if (anchor && !targetParentId) insertFloatingImage(anchor.rootId, anchor.position, image);
+        else await insertImage(image, 'paste');
         return;
       }
 
@@ -196,7 +200,7 @@ export function useTopicClipboard({
         }
       }
     },
-    [controller, selectedTopic, allTopics, refreshState, addToast, selectSingle, selectMany, exitSelectionMode, insertImage]
+    [controller, selectedTopic, allTopics, refreshState, addToast, selectSingle, selectMany, exitSelectionMode, insertImage, insertFloatingImage]
   );
 
   return {

@@ -200,7 +200,7 @@ export function backgroundMenuItems(
       shortcut: 'Ctrl+V',
       icon: <ClipboardPaste className="size-4" />,
       disabled: !canPaste,
-      onSelect: () => handlers.current.onPasteTopic?.(),
+      onSelect: () => handlers.current.onPasteTopic?.(undefined, anchor ?? undefined),
     },
     {
       id: 'bg-fit',

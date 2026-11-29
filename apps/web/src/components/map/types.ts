@@ -63,7 +63,11 @@ export interface MapViewProps {
   onRemoveTopicKeepChildren?: (topicId: string) => void;
   onCopyTopic?: (topicId: string) => void;
   onCutTopic?: (topicId: string) => void;
-  onPasteTopic?: (targetTopicId?: string) => void;
+  /**
+   * Incolla appunti: sotto `targetTopicId` (o la selezione). Con `anchor` (menu dello sfondo) un'immagine
+   * negli appunti diventa un'immagine libera in quel punto invece di un sotto-blocco.
+   */
+  onPasteTopic?: (targetTopicId?: string, anchor?: { rootId: string; position: Point }) => void;
   onDuplicateTopic?: (topicId: string) => void;
   onStartConnectRelationship?: (topicId: string) => void;
   canPaste?: boolean;

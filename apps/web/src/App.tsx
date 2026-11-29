@@ -334,6 +334,7 @@ export const App: React.FC = () => {
     selection,
     setEditing,
     insertImage,
+    insertFloatingImage,
   });
 
   useClipboardEvents({
