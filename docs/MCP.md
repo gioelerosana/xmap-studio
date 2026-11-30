@@ -78,7 +78,8 @@ copia nessun token.
 | `set_equation` | Formula MathJax nativa (schema di [`XMIND-FORMAT.md`](XMIND-FORMAT.md)); `latex` vuoto la toglie |
 | `move_topic` | Prima/dopo un blocco o dentro un blocco |
 | `delete_topic` | Elimina il ramo, o solo il blocco con `keepChildren` |
-| `add_relationship` | Relazione tra due blocchi dello stesso foglio |
+| `add_relationship` | Relazione tra due blocchi dello stesso foglio; `shape` (`zigzag` = ad angoli retti, `curved`, `straight`, `angled`), altrimenti la forma scelta nelle impostazioni |
+| `add_image` | Immagine raster (PNG, JPEG, GIF, WebP, BMP) come sotto-blocco (`child`), blocco libero accanto a un blocco (`floating`, con `dx`/`dy` e `connect` per la freccia) o dentro il blocco (`replace`). Arriva da `data` (base64 o data URL, ~3 MB col ponte stdio) o, nell'app desktop, da `path`: il file lo legge il main process (`mcp-host.ts`, massimo 15 MB) e lo strumento ne verifica il formato dai byte |
 | `select_topic` | Seleziona un blocco nell'app, senza modificare |
 | `save_map` | Salva nel file della mappa; rifiuta senza file o con XMind aperto, mai dialoghi |
 

@@ -6,6 +6,7 @@ import type { SelectionState } from './useSelection.js';
 import type { ImageInsertSource } from './useImageInsert.js';
 import type { AddToast } from './useToasts.js';
 import { TEXT_FIELD } from './constants.js';
+import { isImageFile } from './readImageBlob.js';
 
 interface ClipboardEventsOptions {
   controller: AppController;
@@ -156,7 +157,7 @@ export function useClipboardEvents({
       if (!files || files.length === 0) return;
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        if (file.type.startsWith('image/')) {
+        if (isImageFile(file)) {
           e.preventDefault();
           void insertImage(file, 'drop');
           return;

@@ -834,8 +834,23 @@ export class AppController {
     return wb.toDto();
   }
 
-  public addTopicRelationship(end1Id: string, end2Id: string, title?: string): WorkbookDto {
+  /**
+   * Collega due blocchi dello stesso foglio. Con `shape` la forma si scrive nella relazione
+   * (`shape-class`); senza, vale quella del tema del foglio (curva per XMind).
+   */
+  public addTopicRelationship(end1Id: string, end2Id: string, title?: string, shape?: RelationshipShape): WorkbookDto {
     const wb = this.ensureWorkbook();
+    this.insertRelationship(wb, end1Id, end2Id, title, shape);
+    return this.commit(wb);
+  }
+
+  private insertRelationship(
+    wb: OpenWorkbook,
+    end1Id: string,
+    end2Id: string,
+    title?: string,
+    shape?: RelationshipShape
+  ): string {
     const sheetIdx = sheetIndexOf(wb.content, end1Id);
     if (sheetIdx === -1) throw new XmapError(CODE_TOPIC_NOT_FOUND, `Topic ${end1Id} non trovato`);
     const end2SheetIdx = sheetIndexOf(wb.content, end2Id);
@@ -843,9 +858,10 @@ export class AppController {
     if (sheetIdx !== end2SheetIdx) {
       throw new XmapError(CODE_INVALID_INPUT, 'I blocchi non appartengono allo stesso foglio.');
     }
-
-    addRelationship(wb.content[sheetIdx], end1Id, end2Id, title);
-    return this.commit(wb);
+    const sheet = wb.content[sheetIdx];
+    const id = addRelationship(sheet, end1Id, end2Id, title);
+    if (shape) setRelationshipShape(sheet, id, shape);
+    return id;
   }
 
   /**
@@ -1117,11 +1133,18 @@ export class AppController {
     bytes: Uint8Array,
     mimeType: string,
     size: { width: number; height: number },
-    opts?: AddImageTopicOptions
+    opts?: AddImageTopicOptions & {
+      /** Collega con una freccia questo blocco all'immagine, nello stesso passo di undo. */
+      connectFromId?: string;
+      relationshipShape?: RelationshipShape;
+    }
   ): { dto: WorkbookDto; newId: string } {
     const wb = this.ensureWorkbook();
     const root = this.requireSheetRootOf(wb, anchorTopicId);
     if (bytes.length === 0) throw new XmapError(CODE_INVALID_INPUT, "L'immagine è vuota.");
+    if (opts?.connectFromId !== undefined && sheetIndexOf(wb.content, opts.connectFromId) !== sheetIndexOf(wb.content, anchorTopicId)) {
+      throw new XmapError(CODE_INVALID_INPUT, 'Il blocco da collegare non è sullo stesso foglio.');
+    }
     // Posizione validata prima di toccare l'archivio: se è invalida nulla cambia.
     if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
       throw new XmapError(CODE_INVALID_INPUT, 'Posizione non valida.');
@@ -1129,6 +1152,9 @@ export class AppController {
     const resourceName = this.storeImageResource(wb, bytes, mimeType);
     const topic = createImageTopic(resourceName, size, opts);
     appendFloatingChild(root, topic, position);
+    if (opts?.connectFromId !== undefined) {
+      this.insertRelationship(wb, opts.connectFromId, topic.id, undefined, opts.relationshipShape);
+    }
     return { dto: this.commitCreation(wb, topic.id), newId: topic.id };
   }
 

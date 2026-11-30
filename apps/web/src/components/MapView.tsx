@@ -23,6 +23,7 @@ import { useMapShortcuts } from './map/useMapShortcuts.js';
 import { useMediaQuery } from './map/useMediaQuery.js';
 import { useRevealNode } from './map/useRevealNode.js';
 import { useTopicResize } from './map/useTopicResize.js';
+import { useImageDrop } from './map/useImageDrop.js';
 import { useViewport } from './map/useViewport.js';
 import type { ContextMenuState, DragOverlay, MapHandlers, MapViewProps } from './map/types.js';
 import { SpellContext } from '../spell/SpellContext.js';
@@ -58,6 +59,7 @@ export const MapView: React.FC<MapViewProps> = ({
   onMoveFloatingTopic,
   onAddFloatingTopic,
   onAddFloatingImage,
+  onDropImageOnTopic,
   onRelationshipControlPointsChange,
   onResizeTopicWidth,
   onResizeTopicImage,
@@ -200,6 +202,16 @@ export const MapView: React.FC<MapViewProps> = ({
     },
     [toWorld]
   );
+  const topicLabel = useCallback(
+    (topicId: string) => {
+      const node = layoutRef.current?.nodes.find((n) => n.id === topicId);
+      if (!node) return 'blocco';
+      if (node.kind === 'image' && !node.title.trim()) return 'immagine';
+      return node.displayTitle.trim() || node.title.trim() || 'blocco senza titolo';
+    },
+    []
+  );
+  const imageDrop = useImageDrop({ containerRef, floatAnchorAt, topicLabel, onAddFloatingImage, onDropImageOnTopic });
   const buildBackgroundMenuItems = (x: number, y: number) =>
     backgroundMenuItems(menuContext, fitToView, floatAnchorAt(x, y));
 
@@ -347,18 +359,13 @@ export const MapView: React.FC<MapViewProps> = ({
         if (isConnectingRelationship || selectionMode || e.shiftKey || e.ctrlKey || e.metaKey) return;
         onClearSelection?.();
       }}
-      onDrop={(e) => {
-        // Immagine rilasciata sullo sfondo: diventa un'immagine libera in quel punto. Su un blocco
-        // decide il gestore globale (`useClipboardEvents`), che vede `defaultPrevented` solo qui.
-        if (!onAddFloatingImage || e.defaultPrevented) return;
-        if ((e.target as Element).closest?.('[data-node-id]')) return;
-        const file = Array.from(e.dataTransfer?.files ?? []).find((f) => f.type.startsWith('image/'));
-        const anchor = file && floatAnchorAt(e.clientX, e.clientY);
-        if (!file || !anchor) return;
-        e.preventDefault();
-        onAddFloatingImage(anchor.rootId, anchor.position, file);
-      }}
+      // Immagini rilasciate: su un blocco ne diventano sotto-blocchi, sullo sfondo immagini libere.
+      // Il gestore globale (`useClipboardEvents`) resta per i rilasci fuori dalla mappa.
+      onDragOver={imageDrop.onDragOver}
+      onDragLeave={imageDrop.onDragLeave}
+      onDrop={imageDrop.onDrop}
     >
+      {imageDrop.overlay}
       {/* Controlli di vista e zoom (nascosti in modalità Zen): flottanti in basso a destra; sotto `sm`
           stanno nel pannello "Vista e zoom" della barra degli strumenti, solo mentre è aperto. */}
       {!zen &&

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { type AppController, type Point } from '@xmap/core';
 import type { AddToast } from './useToasts.js';
+import { getSettingsSnapshot } from '../settings.js';
 
 interface RelationshipsOptions {
   controller: AppController;
@@ -23,7 +24,7 @@ export function useRelationships({ controller, refreshState, addToast, onDone }:
         return;
       }
       try {
-        controller.addTopicRelationship(connectingTopicId, targetTopicId);
+        controller.addTopicRelationship(connectingTopicId, targetTopicId, undefined, getSettingsSnapshot().relationshipShape);
         refreshState();
         onDone?.();
         addToast('success', 'Relazione creata');

@@ -100,6 +100,8 @@ export interface MapViewProps {
   onAddFloatingTopic?: (rootId: string, position: Point) => void;
   /** Nuova immagine libera nel punto scelto: da `file` (trascinata sullo sfondo) o, senza, dal selettore. */
   onAddFloatingImage?: (rootId: string, position: Point, file?: File) => void;
+  /** Immagini trascinate e rilasciate su un blocco: ne diventano sotto-blocchi. */
+  onDropImageOnTopic?: (topicId: string, files: File[]) => void;
   /** Punti di controllo di una relazione trascinati (`null` = ripristina, `undefined` = invariato). */
   onRelationshipControlPointsChange?: (relationshipId: string, points: ControlPointsPatch) => void;
   /** Larghezza custom modificata tramite maniglia. */

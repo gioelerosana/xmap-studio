@@ -45,3 +45,10 @@ export async function readImageBlob(blob: Blob): Promise<{
 
   return { bytes, width, height, mimeType };
 }
+
+const IMAGE_EXTENSION = /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i;
+
+/** Un file è un'immagine dal tipo MIME o, se manca (succede trascinando da alcuni file manager), dall'estensione. */
+export function isImageFile(file: File): boolean {
+  return file.type.startsWith('image/') || (file.type === '' && IMAGE_EXTENSION.test(file.name));
+}
