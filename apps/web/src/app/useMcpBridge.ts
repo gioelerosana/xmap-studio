@@ -3,6 +3,7 @@ import { AGENT_TOOLS, runAgentTool, type AppController } from '@xmap/core';
 import { MCP_DESCRIBE, type McpRendererReply, type McpRendererRequest } from './electronBridge.js';
 import { flushInPlaceEdit } from './flushInPlaceEdit.js';
 import type { AddToast } from './useToasts.js';
+import { getSettingsSnapshot } from '../settings.js';
 
 interface McpBridgeOptions {
   controller: AppController;
@@ -76,6 +77,8 @@ async function handleRequest(
   const result = await runAgentTool(controller, tool, args, {
     activeSheetIndex: options.activeSheetIndex,
     selectedTopicIds: options.selectedTopicIds,
+    relationshipShape: getSettingsSnapshot().relationshipShape,
+    structure: getSettingsSnapshot().mapStructure,
   });
   if (result.changed) {
     options.refreshState();

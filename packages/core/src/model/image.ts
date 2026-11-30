@@ -189,3 +189,94 @@ export function setTopicImage(
     }
   }
 }
+
+export interface ImageInfo extends ImageDimensions {
+  mimeType: string;
+}
+
+function u16be(b: Uint8Array, i: number): number {
+  return (b[i] << 8) | b[i + 1];
+}
+
+function u16le(b: Uint8Array, i: number): number {
+  return b[i] | (b[i + 1] << 8);
+}
+
+function u24le(b: Uint8Array, i: number): number {
+  return b[i] | (b[i + 1] << 8) | (b[i + 2] << 16);
+}
+
+function u32be(b: Uint8Array, i: number): number {
+  return ((b[i] << 24) >>> 0) + ((b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]);
+}
+
+function i32le(b: Uint8Array, i: number): number {
+  return b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24);
+}
+
+function ascii(b: Uint8Array, i: number, n: number): string {
+  return String.fromCharCode(...b.subarray(i, i + n));
+}
+
+/** Dimensioni di un JPEG: primo marcatore SOFn (escluse le tabelle DHT/JPG/DAC). */
+function jpegSize(b: Uint8Array): ImageDimensions | null {
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) return null;
+    const marker = b[i + 1];
+    // Riempitivo o marcatori senza lunghezza.
+    if (marker === 0xff) {
+      i++;
+      continue;
+    }
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      i += 2;
+      continue;
+    }
+    const length = u16be(b, i + 2);
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      return { height: u16be(b, i + 5), width: u16be(b, i + 7) };
+    }
+    if (length < 2) return null;
+    i += 2 + length;
+  }
+  return null;
+}
+
+function webpSize(b: Uint8Array): ImageDimensions | null {
+  if (b.length < 30) return null;
+  const chunk = ascii(b, 12, 4);
+  if (chunk === 'VP8 ') return { width: u16le(b, 26) & 0x3fff, height: u16le(b, 28) & 0x3fff };
+  if (chunk === 'VP8L') {
+    const bits = b[21] | (b[22] << 8) | (b[23] << 16) | (b[24] << 24);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+  }
+  if (chunk === 'VP8X') return { width: u24le(b, 24) + 1, height: u24le(b, 27) + 1 };
+  return null;
+}
+
+/**
+ * Formato e dimensioni naturali di un'immagine raster dai soli byte (PNG, JPEG, GIF, WebP,
+ * BMP), senza decodificarla: serve dove non c'è il DOM, come negli strumenti degli agenti.
+ * `null` se i byte non sono un'immagine riconosciuta o le dimensioni non sono valide.
+ */
+export function readImageInfo(bytes: Uint8Array): ImageInfo | null {
+  const b = bytes;
+  let info: ImageInfo | null = null;
+  if (b.length >= 24 && b[0] === 0x89 && ascii(b, 1, 3) === 'PNG' && ascii(b, 12, 4) === 'IHDR') {
+    info = { mimeType: 'image/png', width: u32be(b, 16), height: u32be(b, 20) };
+  } else if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) {
+    const size = jpegSize(b);
+    info = size && { mimeType: 'image/jpeg', ...size };
+  } else if (b.length >= 10 && (ascii(b, 0, 6) === 'GIF87a' || ascii(b, 0, 6) === 'GIF89a')) {
+    info = { mimeType: 'image/gif', width: u16le(b, 6), height: u16le(b, 8) };
+  } else if (b.length >= 16 && ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WEBP') {
+    const size = webpSize(b);
+    info = size && { mimeType: 'image/webp', ...size };
+  } else if (b.length >= 26 && b[0] === 0x42 && b[1] === 0x4d) {
+    // BITMAPINFOHEADER: l'altezza è negativa per le bitmap dall'alto in basso.
+    info = { mimeType: 'image/bmp', width: Math.abs(i32le(b, 18)), height: Math.abs(i32le(b, 22)) };
+  }
+  if (!info || !(info.width > 0) || !(info.height > 0)) return null;
+  return info;
+}

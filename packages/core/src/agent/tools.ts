@@ -8,8 +8,19 @@
 import type { AppController } from '../controller.js';
 import { CODE_INVALID_INPUT, XmapError } from '../errors.js';
 import { GROUPS } from '../markers/catalog.js';
+import { DEFAULT_LAYOUT_OPTS, layoutSheets } from '../layout/layout.js';
 import type { MovePlacement } from '../model/edit.js';
-import type { SheetDto, TopicPatch, TopicTreeSpec, TopicView, WorkbookDto } from '../state/types.js';
+import { readImageInfo, scaleImageSize, type ImageInfo } from '../model/image.js';
+import type { MapStructure } from '../layout/types.js';
+import type {
+  Point,
+  RelationshipShape,
+  SheetDto,
+  TopicPatch,
+  TopicTreeSpec,
+  TopicView,
+  WorkbookDto,
+} from '../state/types.js';
 
 /** Schema JSON (sottoinsieme usato dalle definizioni degli strumenti). */
 export type JsonSchema = Record<string, unknown>;
@@ -34,6 +45,10 @@ export interface AgentContext {
   /** Indice (da 0) del foglio mostrato. */
   activeSheetIndex: number;
   selectedTopicIds: string[];
+  /** Forma delle frecce nuove quando l'agente non la indica (preferenza dell'utente). */
+  relationshipShape?: RelationshipShape;
+  /** Struttura con cui l'app dispone la mappa: serve a stimare dove mettere le immagini libere. */
+  structure?: MapStructure;
 }
 
 export interface AgentToolResult {
@@ -71,6 +86,14 @@ const TOPIC_TREE_NODE: JsonSchema = {
   },
   required: ['title'],
   additionalProperties: false,
+};
+
+const RELATIONSHIP_SHAPES: readonly RelationshipShape[] = ['zigzag', 'curved', 'straight', 'angled'];
+
+const RELATIONSHIP_SHAPE: JsonSchema = {
+  type: 'string',
+  enum: [...RELATIONSHIP_SHAPES],
+  description: 'Forma della freccia: zigzag = ad angoli retti, curved = curva, straight = dritta, angled = spezzata.',
 };
 
 function schema(properties: Record<string, JsonSchema>, required: string[] = [], withMap = true): JsonSchema {
@@ -211,8 +234,44 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'add_relationship',
     title: 'Collega due blocchi',
-    description: 'Aggiunge una relazione (freccia) tra due blocchi dello stesso foglio.',
-    inputSchema: schema({ fromId: { type: 'string' }, toId: { type: 'string' }, title: { type: 'string' } }, ['fromId', 'toId']),
+    description:
+      'Aggiunge una relazione (freccia) tra due blocchi dello stesso foglio. ' +
+      'Senza shape usa la forma scelta dall\'utente nelle impostazioni (di solito ad angoli retti).',
+    inputSchema: schema(
+      { fromId: { type: 'string' }, toId: { type: 'string' }, title: { type: 'string' }, shape: RELATIONSHIP_SHAPE },
+      ['fromId', 'toId']
+    ),
+    scope: 'map',
+    readOnly: false,
+  },
+  {
+    name: 'add_image',
+    title: 'Aggiungi un\'immagine',
+    description:
+      'Aggiunge un\'immagine raster (PNG, JPEG, GIF, WebP, BMP) alla mappa, in un solo passo annullabile. ' +
+      'placement: "child" (predefinito) la mette come nuovo sotto-blocco di topicId; "floating" crea un blocco libero ' +
+      'accanto a topicId (a destra, o spostato di dx/dy dal suo centro), collegabile con connect; "replace" la mette ' +
+      'nel blocco topicId stesso. L\'immagine arriva da data (base64, anche come data URL; al massimo circa 3 MB) ' +
+      'oppure, nell\'app desktop, da path (percorso assoluto di un file sul computer dell\'utente). SVG non è supportato: convertilo in PNG.',
+    inputSchema: schema(
+      {
+        topicId: { type: 'string', description: 'Blocco di riferimento: genitore (child), vicino (floating) o destinazione (replace).' },
+        placement: { type: 'string', enum: ['child', 'floating', 'replace'] },
+        data: { type: 'string', description: 'Contenuto dell\'immagine in base64 o data URL (data:image/png;base64,...).' },
+        path: { type: 'string', description: 'Solo app desktop: percorso assoluto del file immagine.' },
+        title: { type: 'string', description: 'Didascalia del blocco (child e floating). Di solito vuota.' },
+        maxSize: {
+          type: 'integer',
+          minimum: 16,
+          maximum: 2000,
+          description: 'Lato più lungo con cui mostrarla, in pixel (predefinito 400). Il file resta a piena risoluzione.',
+        },
+        dx: { type: 'number', description: 'floating: spostamento orizzontale del centro dell\'immagine dal centro di topicId.' },
+        dy: { type: 'number', description: 'floating: spostamento verticale (positivo = in basso).' },
+        connect: { type: 'boolean', description: 'floating: aggiunge una freccia da topicId all\'immagine.' },
+      },
+      ['topicId']
+    ),
     scope: 'map',
     readOnly: false,
   },
@@ -307,9 +366,12 @@ export async function runAgentTool(
     }
     case 'add_relationship': {
       const title = optStr(args, 'title');
-      controller.addTopicRelationship(str(args, 'fromId'), str(args, 'toId'), title);
+      const shape = optShape(args) ?? ctx.relationshipShape;
+      controller.addTopicRelationship(str(args, 'fromId'), str(args, 'toId'), title, shape);
       return { text: 'Relazione aggiunta.', changed: true };
     }
+    case 'add_image':
+      return addImage(controller, wb, args, ctx);
     default:
       throw new XmapError(CODE_INVALID_INPUT, `Strumento sconosciuto: ${name}`);
   }
@@ -346,6 +408,106 @@ async function addTopics(controller: AppController, wb: WorkbookDto, args: Recor
     changed: true,
     focusTopicId: ids[0],
   };
+}
+
+/** Byte massimi di un'immagine ricevuta da un agente (decodificata). */
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+const DEFAULT_IMAGE_SIZE = 400;
+/** Spazio tra il blocco di riferimento e un'immagine libera messa alla sua destra. */
+const FLOATING_GAP = 60;
+
+async function addImage(
+  controller: AppController,
+  wb: WorkbookDto,
+  args: Record<string, unknown>,
+  ctx: AgentContext
+): Promise<AgentToolResult> {
+  const topic = requireTopicView(wb, str(args, 'topicId'));
+  const placement = optStr(args, 'placement') ?? 'child';
+  if (placement !== 'child' && placement !== 'floating' && placement !== 'replace') {
+    throw invalid('placement deve essere "child", "floating" o "replace".');
+  }
+  const { bytes, info } = imageFromArgs(args);
+  const size = { width: info.width, height: info.height };
+  const maxDimension = optInt(args, 'maxSize') ?? DEFAULT_IMAGE_SIZE;
+  if (maxDimension < 16 || maxDimension > 2000) throw invalid('maxSize deve essere tra 16 e 2000.');
+  const title = optStr(args, 'title');
+  const opts = { maxDimension, ...(title !== undefined ? { title } : {}) };
+  const what = `immagine ${info.mimeType.replace('image/', '').toUpperCase()} ${info.width}×${info.height}`;
+
+  if (placement === 'replace') {
+    if (topic.kind === 'equation') throw invalid('Il blocco è una formula: usa placement "child" o "floating".');
+    controller.setTopicImage(topic.id, bytes, info.mimeType, scaleImageSize(size, maxDimension));
+    return { text: `${what} messa nel blocco [${topic.id}].`, changed: true, focusTopicId: topic.id };
+  }
+  if (placement === 'child') {
+    const { newId } = controller.addImageTopic(topic.id, bytes, info.mimeType, size, opts);
+    return { text: `${what} aggiunta come sotto-blocco [${newId}] di [${topic.id}].`, changed: true, focusTopicId: newId };
+  }
+
+  const shown = scaleImageSize(size, maxDimension);
+  const position = floatingPosition(wb, topic, shown, args, ctx);
+  const connect = optBool(args, 'connect');
+  const { newId } = controller.addFloatingImageTopic(topic.id, position, bytes, info.mimeType, size, {
+    ...opts,
+    ...(connect ? { connectFromId: topic.id, relationshipShape: ctx.relationshipShape } : {}),
+  });
+  return {
+    text: `${what} aggiunta come blocco libero [${newId}] accanto a [${topic.id}]${connect ? ', collegata con una freccia' : ''}.`,
+    changed: true,
+    focusTopicId: newId,
+  };
+}
+
+/** Byte e formato dell'immagine da `data` (base64 o data URL); `path` lo converte l'app desktop. */
+function imageFromArgs(args: Record<string, unknown>): { bytes: Uint8Array; info: ImageInfo } {
+  const data = optStr(args, 'data');
+  if (data === undefined) {
+    if (optStr(args, 'path') !== undefined) {
+      throw invalid('path funziona solo con l\'app desktop di XMap Studio: qui passa l\'immagine in data (base64).');
+    }
+    throw invalid('Manca l\'immagine: passa data (base64) oppure path.');
+  }
+  const base64 = data.replace(/^data:[^,]*;base64,/i, '').replace(/\s+/g, '');
+  if (base64 === '' || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(base64)) throw invalid('data non è base64 valido.');
+  if ((base64.length * 3) / 4 > MAX_IMAGE_BYTES) throw invalid('Immagine troppo grande (massimo 15 MB).');
+  const binary = atob(base64.replace(/-/g, '+').replace(/_/g, '/'));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const info = readImageInfo(bytes);
+  if (!info) throw invalid('Formato non riconosciuto: servono PNG, JPEG, GIF, WebP o BMP.');
+  return { bytes, info };
+}
+
+/**
+ * Centro dell'immagine libera relativo al centro della radice del foglio, come lo vuole il formato.
+ * Le posizioni dei blocchi sono stimate con il layout del core: bastano per non sovrapporsi.
+ */
+function floatingPosition(
+  wb: WorkbookDto,
+  topic: TopicView,
+  shown: { width: number; height: number },
+  args: Record<string, unknown>,
+  ctx: AgentContext
+): Point {
+  const sheet = wb.sheets[topic.sheetIndex];
+  if (!sheet) throw invalid('Foglio non trovato.');
+  const layout = layoutSheets([sheet], new Set(), undefined, {
+    ...DEFAULT_LAYOUT_OPTS,
+    ...(ctx.structure ? { structure: ctx.structure } : {}),
+  });
+  const node = layout.nodes.find((n) => n.id === topic.id);
+  const root = layout.nodes.find((n) => n.depth === 0 && !n.floating);
+  if (!node || !root) return { x: 0, y: 0 };
+  const rootCenter = { x: root.x + root.w / 2, y: root.y + root.h / 2 };
+  const center = { x: node.x + node.w / 2, y: node.y + node.h / 2 };
+  const dx = optNumber(args, 'dx');
+  const dy = optNumber(args, 'dy');
+  const target =
+    dx !== undefined || dy !== undefined
+      ? { x: center.x + (dx ?? 0), y: center.y + (dy ?? 0) }
+      : { x: node.x + node.w + FLOATING_GAP + shown.width / 2, y: center.y };
+  return { x: Math.round(target.x - rootCenter.x), y: Math.round(target.y - rootCenter.y) };
 }
 
 /** Converte un nodo ricevuto in `TopicTreeSpec`; la formula si raccoglie a parte, nell'ordine di visita di `addTopicTree`. */
@@ -634,6 +796,21 @@ function optBool(args: Record<string, unknown>, key: string): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value !== 'boolean') throw invalid(`${key} deve essere true o false.`);
   return value;
+}
+
+function optNumber(args: Record<string, unknown>, key: string): number | undefined {
+  const value = args[key];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw invalid(`${key} deve essere un numero.`);
+  return value;
+}
+
+function optShape(args: Record<string, unknown>): RelationshipShape | undefined {
+  const value = optStr(args, 'shape');
+  if (value === undefined) return undefined;
+  const shape = RELATIONSHIP_SHAPES.find((candidate) => candidate === value);
+  if (!shape) throw invalid(`shape deve essere uno fra: ${RELATIONSHIP_SHAPES.join(', ')}.`);
+  return shape;
 }
 
 function optStrings(args: Record<string, unknown>, key: string): string[] | undefined {

@@ -3,6 +3,8 @@
 // strumenti si eseguono nel renderer, sullo stesso controller della UI, quindi le
 // modifiche compaiono subito e si annullano con Ctrl+Z. Qui non si tocca nessun file.
 import { app, BrowserWindow, ipcMain } from 'electron';
+import { promises as fs } from 'node:fs';
+import * as path from 'node:path';
 import type { AgentLinkRequest, AgentLinkResponse } from '@xmap/core/agent';
 
 /** Mappa aperta in una finestra, come la descrive il renderer. */
@@ -19,6 +21,8 @@ export const MCP_DESCRIBE = '__describe';
 const DESCRIBE_TIMEOUT_MS = 3000;
 /** Una formula può dover aspettare il caricamento di MathJax; un salvataggio, la scrittura su disco. */
 const CALL_TIMEOUT_MS = 120_000;
+/** Come `MAX_IMAGE_BYTES` degli strumenti: oltre, il file non si legge nemmeno. */
+const MAX_IMAGE_FILE_BYTES = 15 * 1024 * 1024;
 
 type Pending = {
   webContentsId: number;
@@ -69,8 +73,38 @@ export async function dispatchAgentRequest(request: AgentLinkRequest): Promise<A
     map = argMap;
   }
   const window = targetWindow(map);
-  const result = await askRenderer(window, request.tool, args, CALL_TIMEOUT_MS);
+  let toolArgs: Record<string, unknown> = args;
+  if (request.tool === 'add_image' && typeof args.path === 'string' && args.data === undefined) {
+    try {
+      toolArgs = await imageArgsFromPath(args);
+    } catch (error: unknown) {
+      return { id: request.id, ok: false, error: errorMessage(error) };
+    }
+  }
+  const result = await askRenderer(window, request.tool, toolArgs, CALL_TIMEOUT_MS);
   return result.ok ? { id: request.id, ok: true, text: result.text } : { id: request.id, ok: false, error: result.error };
+}
+
+/**
+ * `add_image` con `path`: il file si legge qui, nel main process, e arriva alla finestra
+ * come `data` base64. Il formato lo verifica lo strumento dai byte: un file che non è
+ * un'immagine viene rifiutato e il suo contenuto non entra nella mappa.
+ */
+async function imageArgsFromPath(args: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const { path: filePath, ...rest } = args;
+  if (typeof filePath !== 'string' || !path.isAbsolute(filePath)) {
+    throw new Error('path deve essere il percorso assoluto di un file immagine.');
+  }
+  let stat;
+  try {
+    stat = await fs.stat(filePath);
+  } catch {
+    throw new Error(`File non trovato: ${filePath}`);
+  }
+  if (!stat.isFile()) throw new Error(`Non è un file: ${filePath}`);
+  if (stat.size > MAX_IMAGE_FILE_BYTES) throw new Error('Immagine troppo grande (massimo 15 MB).');
+  const bytes = await fs.readFile(filePath);
+  return { ...rest, data: bytes.toString('base64') };
 }
 
 function mapWindows(): BrowserWindow[] {

@@ -395,7 +395,7 @@
     {
       "name": "add_relationship",
       "title": "Collega due blocchi",
-      "description": "Aggiunge una relazione (freccia) tra due blocchi dello stesso foglio.",
+      "description": "Aggiunge una relazione (freccia) tra due blocchi dello stesso foglio. Senza shape usa la forma scelta dall'utente nelle impostazioni (di solito ad angoli retti).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -411,6 +411,16 @@
           },
           "title": {
             "type": "string"
+          },
+          "shape": {
+            "type": "string",
+            "enum": [
+              "zigzag",
+              "curved",
+              "straight",
+              "angled"
+            ],
+            "description": "Forma della freccia: zigzag = ad angoli retti, curved = curva, straight = dritta, angled = spezzata."
           }
         },
         "required": [
@@ -421,6 +431,73 @@
       },
       "annotations": {
         "title": "Collega due blocchi",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "add_image",
+      "title": "Aggiungi un'immagine",
+      "description": "Aggiunge un'immagine raster (PNG, JPEG, GIF, WebP, BMP) alla mappa, in un solo passo annullabile. placement: \"child\" (predefinito) la mette come nuovo sotto-blocco di topicId; \"floating\" crea un blocco libero accanto a topicId (a destra, o spostato di dx/dy dal suo centro), collegabile con connect; \"replace\" la mette nel blocco topicId stesso. L'immagine arriva da data (base64, anche come data URL; al massimo circa 3 MB) oppure, nell'app desktop, da path (percorso assoluto di un file sul computer dell'utente). SVG non è supportato: convertilo in PNG.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "map": {
+            "type": "integer",
+            "description": "Mappa su cui lavorare (numero da list_maps). Se manca: la finestra in primo piano."
+          },
+          "topicId": {
+            "type": "string",
+            "description": "Blocco di riferimento: genitore (child), vicino (floating) o destinazione (replace)."
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "child",
+              "floating",
+              "replace"
+            ]
+          },
+          "data": {
+            "type": "string",
+            "description": "Contenuto dell'immagine in base64 o data URL (data:image/png;base64,...)."
+          },
+          "path": {
+            "type": "string",
+            "description": "Solo app desktop: percorso assoluto del file immagine."
+          },
+          "title": {
+            "type": "string",
+            "description": "Didascalia del blocco (child e floating). Di solito vuota."
+          },
+          "maxSize": {
+            "type": "integer",
+            "minimum": 16,
+            "maximum": 2000,
+            "description": "Lato più lungo con cui mostrarla, in pixel (predefinito 400). Il file resta a piena risoluzione."
+          },
+          "dx": {
+            "type": "number",
+            "description": "floating: spostamento orizzontale del centro dell'immagine dal centro di topicId."
+          },
+          "dy": {
+            "type": "number",
+            "description": "floating: spostamento verticale (positivo = in basso)."
+          },
+          "connect": {
+            "type": "boolean",
+            "description": "floating: aggiunge una freccia da topicId all'immagine."
+          }
+        },
+        "required": [
+          "topicId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "title": "Aggiungi un'immagine",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
