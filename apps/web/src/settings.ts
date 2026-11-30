@@ -8,6 +8,7 @@
  * vengono lette solo se la chiave unica non esiste ancora.
  */
 import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
+import type { RelationshipShape } from '@xmap/core';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type MapStructureSetting = 'tree' | 'logic' | 'map';
@@ -20,6 +21,8 @@ export interface Settings {
   theme: ThemePreference;
   /** Struttura predefinita della mappa; il selettore nella mappa scrive qui. */
   mapStructure: MapStructureSetting;
+  /** Forma delle frecce (relazioni) nuove, create a mano o dagli agenti; quelle esistenti non cambiano. */
+  relationshipShape: RelationshipShape;
   /** Azzera transizioni e animazioni (classe `reduce-motion` su `<html>`). */
   reduceMotion: boolean;
   /** Scala dell'interfaccia in percento (100 = dimensione nativa); oggi agisce solo nell'app desktop. */
@@ -45,6 +48,7 @@ const DARK_QUERY = '(prefers-color-scheme: dark)';
 const REDUCE_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const THEMES: readonly ThemePreference[] = ['system', 'light', 'dark'];
 const STRUCTURES: readonly MapStructureSetting[] = ['tree', 'logic', 'map'];
+const RELATIONSHIP_SHAPES: readonly RelationshipShape[] = ['zigzag', 'curved', 'straight', 'angled'];
 
 function systemPrefers(query: string): boolean {
   return typeof window !== 'undefined' && Boolean(window.matchMedia?.(query).matches);
@@ -55,6 +59,7 @@ export function defaultSettings(): Settings {
   return {
     theme: 'system',
     mapStructure: 'tree',
+    relationshipShape: 'zigzag',
     reduceMotion: systemPrefers(REDUCE_MOTION_QUERY),
     uiScale: 100,
     developerMode: false,
@@ -84,6 +89,7 @@ export function sanitizeSettings(value: unknown, base: Settings): Settings {
   return {
     theme: pickOneOf(record.theme, THEMES, base.theme),
     mapStructure: pickOneOf(record.mapStructure, STRUCTURES, base.mapStructure),
+    relationshipShape: pickOneOf(record.relationshipShape, RELATIONSHIP_SHAPES, base.relationshipShape),
     reduceMotion: typeof record.reduceMotion === 'boolean' ? record.reduceMotion : base.reduceMotion,
     uiScale: clampUiScale(record.uiScale) ?? base.uiScale,
     developerMode: typeof record.developerMode === 'boolean' ? record.developerMode : base.developerMode,

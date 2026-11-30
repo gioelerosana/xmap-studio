@@ -42,10 +42,27 @@ export function useImageInsert({
   const { selectedTopicIds, setSelectedTopicId, selectSingle, exitSelectionMode } = selection;
 
   const insertImage = useCallback(
-    async (file: Blob, source: ImageInsertSource, opts?: { replaceTopicId?: string }) => {
+    async (file: Blob, source: ImageInsertSource, opts?: { replaceTopicId?: string; targetTopicId?: string; keepPlaceholder?: boolean }) => {
       try {
         const image: DecodedImage = await readImageBlob(file);
         const size = { width: image.width, height: image.height };
+
+        // Rilasciata su un blocco preciso: conta quel blocco, non la selezione. Se è un blocco
+        // appena creato e vuoto ne prende il posto, altrimenti diventa un suo sotto-blocco.
+        if (opts?.targetTopicId) {
+          const target = allTopics.find((t) => t.id === opts.targetTopicId);
+          if (target && !opts.keepPlaceholder && isPlaceholderTopic(target)) {
+            controller.setTopicImage(target.id, image.bytes, image.mimeType, size, { clearTitle: true });
+            selectSingle(target.id);
+          } else {
+            const { newId } = controller.addImageTopic(opts.targetTopicId, image.bytes, image.mimeType, size);
+            selectSingle(newId);
+          }
+          exitSelectionMode();
+          refreshState();
+          addToast('success', 'Immagine aggiunta al blocco');
+          return;
+        }
 
         // Blocco vuoto da sostituire: indicato da chi chiama (incolla nell'editor del titolo, che
         // ha già controllato il testo scritto) o selezionato da solo.

@@ -585,6 +585,13 @@ export const App: React.FC = () => {
                 onMoveFloatingTopic={handleMoveFloating}
                 onAddFloatingTopic={createFloatingTopic}
                 onAddFloatingImage={insertFloatingImage}
+                onDropImageOnTopic={(topicId, files) => {
+                  // In ordine, una alla volta: solo la prima può prendere il posto di un blocco vuoto.
+                  void files.reduce<Promise<void>>(
+                    (prev, file, i) => prev.then(() => insertImage(file, 'drop', { targetTopicId: topicId, keepPlaceholder: i > 0 })),
+                    Promise.resolve()
+                  );
+                }}
                 onRelationshipControlPointsChange={handleRelationshipControlPoint}
                 onResizeTopicWidth={handleResizeTopicWidth}
                 onResizeTopicImage={handleResizeTopicImage}

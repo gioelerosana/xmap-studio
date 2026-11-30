@@ -21,6 +21,7 @@ import {
   type SpellLanguage,
   type ThemePreference,
 } from '../settings.js';
+import type { RelationshipShape } from '@xmap/core';
 import { APP_DESCRIPTION, APP_NAME, APP_VERSION_LABEL } from '../appInfo.js';
 import type { UpdateStatus } from '../app/electronBridge.js';
 import { hasPendingUpdate } from '../app/useUpdateStatus.js';
@@ -53,6 +54,12 @@ const STRUCTURE_ITEMS: { id: MapStructureSetting; label: string }[] = [
   { id: 'tree', label: 'Albero' },
   { id: 'logic', label: 'Logica' },
   { id: 'map', label: 'Mappa mentale' },
+];
+
+const RELATIONSHIP_SHAPES: { id: RelationshipShape; label: string }[] = [
+  { id: 'zigzag', label: 'Ad angoli retti' },
+  { id: 'curved', label: 'Curve' },
+  { id: 'straight', label: 'Dritte' },
 ];
 
 const UI_SCALE_ITEMS = UI_SCALE_PRESETS.map((value) => ({ id: String(value), label: `${value}%` }));
@@ -357,6 +364,18 @@ export function SettingsPage({ onClose, settings, onUpdate, onReset, initialSect
                   items={STRUCTURE_ITEMS}
                   activeId={settings.mapStructure}
                   onChange={(mapStructure) => onUpdate({ mapStructure })}
+                />
+              </SettingRow>
+              <SettingRow
+                label="Forma delle frecce"
+                hint="Per le frecce nuove, anche quelle di Claude. Quelle che ci sono già si cambiano dalla barra della freccia."
+              >
+                <SegmentedControl
+                  aria-label="Forma delle frecce"
+                  size="sm"
+                  items={RELATIONSHIP_SHAPES}
+                  activeId={settings.relationshipShape}
+                  onChange={(relationshipShape) => onUpdate({ relationshipShape })}
                 />
               </SettingRow>
             </SettingsSection>

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { AppController, RelationshipShape } from '@xmap/core';
+import { getSettingsSnapshot } from '../settings.js';
 
 export type TextStylePatch = Parameters<AppController['setTopicTextStyle']>[1];
 export type ToastFn = (type: 'info' | 'success' | 'warning' | 'error', message: string, cause?: unknown) => void;
@@ -53,7 +54,10 @@ export function useTopicActions({
       setLabels: (id, labels) => run(() => controller.setTopicLabels(id, labels)),
       setHref: (id, href) => run(() => controller.setTopicHref(id, href)),
       addRelationship: (fromId, toId, title) =>
-        run(() => controller.addTopicRelationship(fromId, toId, title), 'Relazione aggiunta'),
+        run(
+          () => controller.addTopicRelationship(fromId, toId, title, getSettingsSnapshot().relationshipShape),
+          'Relazione aggiunta'
+        ),
       removeRelationship: (relId) => run(() => controller.removeTopicRelationship(relId)),
       setRelationshipShape: (relId, shape) => run(() => controller.setRelationshipShape(relId, shape)),
       addBoundary: (id) => run(() => controller.addTopicBoundary(id), 'Cornice aggiunta'),
