@@ -1,6 +1,6 @@
 {
   "name": "@xmap/ui-kit",
-  "version": "26.6.1",
+  "version": "26.7.0",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
