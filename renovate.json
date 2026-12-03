@@ -1,0 +1,177 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Aggiornamenti delle dipendenze di XMap Studio: vedi docs/DEVELOPMENT.md §\"Dipendenze e Renovate\".",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    ":dependencyDashboard",
+    ":disableRateLimiting"
+  ],
+  "timezone": "Europe/Rome",
+  "schedule": [
+    "* 0-6 * * 1"
+  ],
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "rangeStrategy": "bump",
+  "prConcurrentLimit": 8,
+  "prHourlyLimit": 0,
+  "labels": [
+    "dependencies"
+  ],
+  "commitMessageAction": "aggiorna",
+  "commitMessageTopic": "{{depName}}",
+  "commitMessageExtra": "a {{#if isPinDigest}}{{{newDigestShort}}}{{else}}{{#if isMajor}}{{prettyNewMajor}}{{else}}{{#if isSingleVersion}}{{prettyNewVersion}}{{else}}{{#if newValue}}{{{newValue}}}{{else}}{{{newDigestShort}}}{{/if}}{{/if}}{{/if}}{{/if}}",
+  "semanticCommitType": "chore",
+  "semanticCommitScope": "deps",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "* 0-6 1 * *"
+    ],
+    "commitMessageAction": "aggiorna",
+    "commitMessageTopic": "il lockfile",
+    "commitMessageExtra": ""
+  },
+  "vulnerabilityAlerts": {
+    "labels": [
+      "dependencies",
+      "security"
+    ],
+    "minimumReleaseAge": null,
+    "schedule": [
+      "at any time"
+    ]
+  },
+  "packageRules": [
+    {
+      "description": "Dipendenze di runtime: finiscono nell'app distribuita, quindi fix (entrano nella prossima release).",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "dependencies"
+      ],
+      "semanticCommitType": "fix"
+    },
+    {
+      "description": "Electron ed electron-builder producono i pacchetti desktop: build.",
+      "matchPackageNames": [
+        "electron",
+        "electron-builder"
+      ],
+      "semanticCommitType": "build"
+    },
+    {
+      "description": "Workflow e azioni di GitHub: ci, raggruppati.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "semanticCommitType": "ci",
+      "semanticCommitScope": null,
+      "groupName": "azioni di GitHub",
+      "commitMessageTopic": "le azioni di GitHub"
+    },
+    {
+      "description": "MathJax: i tre pacchetti vanno tenuti alla stessa versione esatta (docs/DEVELOPMENT.md).",
+      "matchPackageNames": [
+        "@mathjax/**"
+      ],
+      "groupName": "MathJax",
+      "commitMessageTopic": "MathJax",
+      "rangeStrategy": "pin",
+      "semanticCommitType": "fix"
+    },
+    {
+      "description": "React, react-dom e i loro tipi insieme.",
+      "matchPackageNames": [
+        "react",
+        "react-dom",
+        "@types/react",
+        "@types/react-dom"
+      ],
+      "groupName": "React",
+      "commitMessageTopic": "React",
+      "semanticCommitType": "fix"
+    },
+    {
+      "description": "Tailwind e il suo plugin Vite insieme.",
+      "matchPackageNames": [
+        "tailwindcss",
+        "@tailwindcss/**"
+      ],
+      "groupName": "Tailwind",
+      "commitMessageTopic": "Tailwind",
+      "semanticCommitType": "build"
+    },
+    {
+      "description": "Vite e il plugin React insieme.",
+      "matchPackageNames": [
+        "vite",
+        "@vitejs/**"
+      ],
+      "groupName": "Vite",
+      "commitMessageTopic": "Vite",
+      "semanticCommitType": "build"
+    },
+    {
+      "description": "Electron e electron-builder insieme: le release maggiori di Electron vanno provate a mano.",
+      "matchPackageNames": [
+        "electron",
+        "electron-builder"
+      ],
+      "groupName": "Electron",
+      "commitMessageTopic": "Electron"
+    },
+    {
+      "description": "Gli aggiornamenti non maggiori degli strumenti di sviluppo arrivano in un'unica PR.",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "devDependencies"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "matchPackageNames": [
+        "!electron",
+        "!electron-builder",
+        "!/^@?vite/",
+        "!/tailwind/",
+        "!/^@types\\/react/",
+        "!react",
+        "!react-dom"
+      ],
+      "groupName": "strumenti di sviluppo (non maggiori)",
+      "commitMessageTopic": "gli strumenti di sviluppo"
+    },
+    {
+      "description": "pnpm usato dai workflow di release (PNPM_VERSION).",
+      "matchDepNames": [
+        "pnpm"
+      ],
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "semanticCommitType": "ci",
+      "semanticCommitScope": null,
+      "commitMessageTopic": "pnpm dei workflow"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Versione di pnpm fissata nei workflow (env PNPM_VERSION).",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "PNPM_VERSION:\\s*'(?<currentValue>[^']+)'"
+      ],
+      "depNameTemplate": "pnpm",
+      "datasourceTemplate": "npm"
+    }
+  ]
+}

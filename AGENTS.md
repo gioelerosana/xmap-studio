@@ -313,6 +313,7 @@ xmap-studio/
 │   ├── mirror.yml                # copia di `main` su GitLab (mirror)
 │   └── hermes-connector.yml      # copia di integrations/hermes/xmap-studio nel repo xmap-studio-hermes-connector
 ├── LICENSE                       # MIT
+├── renovate.json                 # aggiornamenti delle dipendenze (docs/DEVELOPMENT.md)
 ├── PKGBUILD                      # pacchetto Arch `-git` di sviluppo: `makepkg -si` dalla root
 ├── README.md                     # presentazione per l'utente (breve)
 ├── assets/                       # icona e metadati desktop
