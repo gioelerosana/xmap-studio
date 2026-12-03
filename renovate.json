@@ -145,7 +145,23 @@
         "!react-dom"
       ],
       "groupName": "strumenti di sviluppo (non maggiori)",
-      "commitMessageTopic": "gli strumenti di sviluppo"
+      "commitMessageTopic": "gli strumenti di sviluppo",
+      "commitMessageExtra": ""
+    },
+    {
+      "description": "Le peerDependencies di ui-kit indicano le versioni compatibili: si allargano (|| nuova major), non si alzano.",
+      "matchDepTypes": [
+        "peerDependencies"
+      ],
+      "rangeStrategy": "widen"
+    },
+    {
+      "description": ".node-version (Node della build Cloudflare, docs/DEPLOY.md) resta alla sola major: si propone solo il passaggio di major.",
+      "matchManagers": [
+        "nodenv"
+      ],
+      "rangeStrategy": "replace",
+      "semanticCommitType": "build"
     },
     {
       "description": "pnpm usato dai workflow di release (PNPM_VERSION).",
