@@ -87,6 +87,30 @@ Tutto resta in memoria (1000 voci nel renderer, 500 nel main) e si perde alla
 chiusura: niente disco, niente rete. «Copia rapporto» e «Salva .txt» producono
 il testo da allegare a una segnalazione.
 
+## Dipendenze e Renovate
+
+Gli aggiornamenti delle dipendenze li propone [Renovate](https://docs.renovatebot.com/)
+(GitHub App installata sul repository), configurato in [`renovate.json`](../renovate.json).
+Apre le PR il lunedì mattina (ora di Roma), solo per versioni pubblicate da almeno
+3 giorni; le PR per le vulnerabilità note arrivano subito. Lo stato di tutto
+(aggiornamenti in attesa, rifiutati, in errore) è nella issue "Dependency Dashboard".
+
+- **Titoli in Conventional Commits** in italiano, così passano `pr-title.yml` e
+  pesano giusto in una release: `fix(deps)` per le dipendenze di runtime (e per
+  MathJax e React), `build(deps)` per Electron, electron-builder, Vite e
+  Tailwind, `chore(deps)` per gli altri strumenti di sviluppo e per il
+  lockfile, `ci` per le azioni di GitHub e la `PNPM_VERSION` dei workflow.
+- **Gruppi**: MathJax (i tre pacchetti alla stessa versione esatta), React,
+  Tailwind, Vite, Electron, azioni di GitHub e, in un'unica PR, gli
+  aggiornamenti non maggiori degli strumenti di sviluppo. Il lockfile si
+  rinfresca il primo del mese.
+- **Nessun merge automatico**: le PR le unisce l'utente, dopo che `pnpm build` e
+  `pnpm test` passano sul branch. Per Electron e per gli aggiornamenti maggiori
+  prova anche l'app (`pnpm dev:desktop`, `pnpm dev:web`).
+
+Per verificare una modifica alla configurazione:
+`npx --package renovate -- renovate-config-validator --strict`.
+
 ## Convenzioni
 
 - Commenti in italiano, identificatori/API in inglese.
