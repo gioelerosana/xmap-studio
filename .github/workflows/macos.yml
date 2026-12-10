@@ -28,8 +28,6 @@ permissions:
   contents: read
 
 env:
-  # Versione di pnpm con cui è stato generato pnpm-lock.yaml (come in release.yml).
-  PNPM_VERSION: '12.27.0'
   ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 
 jobs:
