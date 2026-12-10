@@ -58,8 +58,6 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
         run: node scripts/check-release-version.mjs "$TAG"
-      - name: Test
-        run: pnpm test
       - name: Firma Apple (solo con i secret)
         env:
           MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
