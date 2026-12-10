@@ -1,5 +1,6 @@
 # Configurazione electron-builder per XMap Studio.
-# Genera release standalone per Linux (.AppImage x86_64) e Windows (.exe portable x64).
+# Genera release standalone per Linux (.AppImage x86_64), Windows (.exe portable x64)
+# e macOS (.dmg e .zip, una build nativa per architettura: arm64 e x64).
 
 appId: org.joel.xmap_studio
 productName: XMap Studio
@@ -66,3 +67,20 @@ win:
       arch:
         - x64
   artifactName: "XMap-Studio-${version}-portable-x64.${ext}"
+
+# macOS: l'architettura non è qui ma nel comando (`--arm64` o `--x64`, da dist.mjs),
+# così ogni build è nativa e pnpm installa il binario resvg giusto. Senza un'identità
+# di firma (CSC_LINK) l'app viene firmata ad hoc dall'hook afterPack, vedi
+# scripts/mac-adhoc-sign.cjs. Firma e notarizzazione si attivano con i secret Apple
+# (docs/RELEASE.md §"macOS"); hardenedRuntime e gli entitlement servono solo lì.
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.png
+  target:
+    - target: dmg
+    - target: zip
+  artifactName: "XMap-Studio-${version}-${arch}.${ext}"
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist

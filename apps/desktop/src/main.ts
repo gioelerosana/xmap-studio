@@ -216,8 +216,45 @@ function createWindow(initialFile: string | null = null): BrowserWindow {
   const loading =
     !isDev && fs.existsSync(webDistPath) ? window.loadFile(webDistPath) : window.loadURL(DEV_SERVER_URL);
   void loadSafely(loading);
+  if (SMOKE_TEST) void runSmokeTest(window);
 
   return window;
+}
+
+/*
+ * Smoke test per la CI (`XMAP_SMOKE_TEST=1`, vedi .github/workflows/macos.yml): la UI compilata
+ * deve montarsi entro il timeout, poi il processo esce con 0 e stampa `XMAP_SMOKE_OK`; altrimenti
+ * esce con 1 e una riga su stderr. Senza la variabile non fa nulla.
+ */
+const SMOKE_TEST = process.env.XMAP_SMOKE_TEST === '1';
+const SMOKE_TIMEOUT_MS = 60_000;
+const SMOKE_POLL_MS = 250;
+
+function smokeExit(code: number, message: string): void {
+  (code === 0 ? process.stdout : process.stderr).write(`${message}\n`);
+  app.exit(code);
+}
+
+async function runSmokeTest(window: BrowserWindow): Promise<void> {
+  const watchdog = setTimeout(
+    () => smokeExit(1, 'XMAP_SMOKE_FAIL: UI non montata entro il timeout'),
+    SMOKE_TIMEOUT_MS
+  );
+  for (;;) {
+    if (window.isDestroyed()) {
+      smokeExit(1, 'XMAP_SMOKE_FAIL: finestra chiusa prima del montaggio');
+      return;
+    }
+    const mounted: number = await window.webContents
+      .executeJavaScript("document.getElementById('root')?.childElementCount ?? 0")
+      .catch(() => 0);
+    if (mounted > 0) {
+      clearTimeout(watchdog);
+      smokeExit(0, 'XMAP_SMOKE_OK');
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, SMOKE_POLL_MS));
+  }
 }
 
 function windowBackground(dark = nativeTheme.shouldUseDarkColors): string {
