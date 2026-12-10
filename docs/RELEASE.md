@@ -64,17 +64,21 @@ commit) oppure `major`/`minor` per forzare il tipo; con `auto` e solo commit
 `docs`/`ci`/`chore`/`test` il run termina con «niente da rilasciare», senza
 errore. Se serve, `bump` = `major`/`minor` pubblica comunque.
 
-Il workflow:
+Il lancio è in due tempi, perché `main` è protetto e il bot non ci committa
+direttamente:
 
-1. calcola il tipo e la versione dai tag esistenti
-   (`scripts/release-version.mjs commits` e `next`) e li scrive nel riepilogo
-   del run, insieme all'elenco dei commit inclusi;
-2. aggiorna `package.json` e PKGBUILD con un commit
-   `chore(release): vYY.MAJOR.MINOR` su `main`, il cui corpo elenca i commit
-   inclusi;
-3. crea il tag annotato e lo pusha insieme al commit (push atomico);
-4. richiama il workflow di release (build, test, artefatti, GitHub Release) e
-   il mirror GitLab.
+1. [`release-manual.yml`](../.github/workflows/release-manual.yml) calcola il
+   tipo e la versione dai tag esistenti (`scripts/release-version.mjs commits`
+   e `next`) e li scrive nel riepilogo, con l'elenco dei commit inclusi. Poi
+   apre il branch `release/vYY.MAJOR.MINOR`, aggiorna `package.json` e PKGBUILD,
+   builda e testa il commit, e apre la PR `chore(release): vYY.MAJOR.MINOR`
+   verso `main`. Sulla PR registra gli status `CI` e `title`, perché i workflow
+   non partono da un push del bot.
+2. L'utente unisce la PR di release, **con squash**. Il merge fa partire
+   [`release-tag.yml`](../.github/workflows/release-tag.yml): trova il commit
+   `chore(release): vX` nel push, ci mette il tag annotato, poi richiama il
+   workflow di release (build, test, artefatti, GitHub Release). Il mirror
+   GitLab parte con il push a `main`.
 
 Le release sono serializzate (un solo `release-manual` alla volta). Nei branch
 di lavoro **non** si tocca la versione: la scrive solo il workflow.
@@ -96,10 +100,12 @@ Per rilasciare, quando l'utente lo chiede:
 
 1. `git fetch origin`: `main` locale allineato, CI di `main` verde.
 2. `gh workflow run release-manual.yml --ref main -f bump=auto`.
-3. Segui il run (`gh run watch`): il riepilogo mostra i commit inclusi e la
-   versione calcolata; a fine run gli artefatti sono allegati alla GitHub
-   Release del tag.
-4. `git pull` su `main` in locale: il commit di release è del bot.
+3. Segui il run (`gh run watch`): il riepilogo mostra i commit inclusi, la
+   versione calcolata e il link della PR di release.
+4. L'utente unisce la PR `chore(release): vX` con squash. Dopo il merge,
+   `release-tag.yml` tagga e pubblica: a fine run gli artefatti sono allegati
+   alla GitHub Release del tag.
+5. `git pull` su `main` in locale: il commit di release è quello della PR.
 
 ### Release a mano
 
@@ -117,7 +123,7 @@ git push origin HEAD v26.2.1                           # il push del tag avvia r
 ## Workflow di release (GitHub Actions)
 
 [`.github/workflows/release.yml`](../.github/workflows/release.yml) gira quando
-lo richiama `release-manual.yml` dopo che l'utente l'ha lanciato, sul push
+lo richiama `release-tag.yml` dopo il merge della PR di release, sul push
 manuale di un tag `vYY.MAJOR.MINOR` e **a mano** da GitHub (Actions › Release ›
 Run workflow, scegliendo branch o tag, per provare la build senza pubblicare).
 Sulle pull request girano il controllo del titolo (`pr-title.yml`) e il build macOS (`macos.yml`);

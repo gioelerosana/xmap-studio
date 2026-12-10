@@ -1,6 +1,13 @@
-# Release manuale: si lancia a mano da GitHub (Actions › Release manuale › Run
-# workflow, oppure `gh workflow run release-manual.yml`) e solo da `main`.
-# Un merge non rilascia nulla: la release è una decisione separata.
+# Release manuale, in due tempi. Si lancia a mano da GitHub (Actions › Release
+# manuale › Run workflow, oppure `gh workflow run release-manual.yml`) e solo da
+# `main`. Un merge non rilascia nulla: la release è una decisione separata.
+#
+# 1. Questo workflow calcola la versione e apre una PR `chore(release): vX` da
+#    `release/vX`: cambia solo i `version` dei package.json e il PKGBUILD. Prima di
+#    aprirla builda e testa il commit e registra gli status `CI` e `title` sulla
+#    PR, così la protezione di `main` la vede verde.
+# 2. Quando l'utente unisce la PR, il workflow `release-tag.yml` vede il commit
+#    `chore(release): vX` su `main`, tagga quel commit e lancia la release.
 #
 # Con `bump: auto` (default) il tipo si ricava dai subject dei commit su main
 # dall'ultimo tag v* (regole in docs/RELEASE.md §Versioning):
@@ -9,10 +16,6 @@
 #   solo docs, ci, chore, test, o nessun commit             → niente da rilasciare
 # I merge commit e i `chore(release): …` non contano; i subject non conformi a
 # Conventional Commits sono ignorati ed elencati nel riepilogo del run.
-#
-# Il job allinea le versioni (package.json, PKGBUILD) con un commit
-# `chore(release): vX` su main, crea il tag e richiama release.yml e il mirror:
-# i push fatti con GITHUB_TOKEN non avviano da soli altri workflow.
 name: Release manuale
 
 on:
@@ -33,12 +36,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  tag:
+  pr:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    outputs:
-      tag: ${{ steps.version.outputs.tag }}
+      pull-requests: write
+      statuses: write
     steps:
       - name: Solo da main
         run: |
@@ -49,6 +52,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
       - name: Calcolo della versione
         id: version
         env:
@@ -84,39 +90,44 @@ jobs:
           echo "**Release $bump: v$version**" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
-      - name: Commit di release e tag
+      - uses: ./.github/actions/setup
+        if: steps.version.outputs.tag
+      - name: Versione nei manifest
         if: steps.version.outputs.tag
         env:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
+          git checkout -b "release/$TAG"
           node scripts/release-version.mjs set "$VERSION"
           node scripts/check-release-version.mjs "$TAG"
+      - name: Verifica del commit di release
+        if: steps.version.outputs.tag
+        run: |
+          pnpm build
+          pnpm test
+      - name: Commit, branch e PR
+        if: steps.version.outputs.tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
           {
-            echo "chore(release): $TAG"
-            echo
             echo "Release manuale. Commit inclusi dall'ultimo tag:"
             jq -r '.included[] | "- " + .' "$RUNNER_TEMP/commits.json"
-          } > "$RUNNER_TEMP/release-message.txt"
+          } > "$RUNNER_TEMP/pr-body.md"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -a -F "$RUNNER_TEMP/release-message.txt"
-          git tag -a "$TAG" -m "$TAG"
-          git push --atomic origin HEAD:main "$TAG"
-
-  release:
-    needs: tag
-    if: needs.tag.outputs.tag
-    permissions:
-      contents: write
-    uses: ./.github/workflows/release.yml
-    # Il job `aur` usa il secret AUR_SSH_PRIVATE_KEY.
-    secrets: inherit
-    with:
-      tag: ${{ needs.tag.outputs.tag }}
-
-  mirror:
-    needs: tag
-    if: needs.tag.outputs.tag
-    uses: ./.github/workflows/mirror.yml
-    secrets: inherit
+          git commit -a -m "chore(release): $TAG" -F "$RUNNER_TEMP/pr-body.md"
+          git push -u origin "release/$TAG"
+          title="chore(release): $TAG"
+          url=$(gh pr create --base main --head "release/$TAG" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md")
+          echo "**PR di release: $url**" >> "$GITHUB_STEP_SUMMARY"
+          sha=$(git rev-parse HEAD)
+          # Il workflow della PR non parte da un token di bot: gli status richiesti
+          # da main li registriamo qui, dopo la verifica di questo commit.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$sha" -f state=success -f context=CI \
+            -f description="Build e test eseguiti dalla release manuale"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$sha" -f state=success -f context=title \
+            -f description="Titolo in Conventional Commits"

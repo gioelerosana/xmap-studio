@@ -1,0 +1,83 @@
+# Tag e release quando su `main` entra il commit `chore(release): vYY.MAJOR.MINOR`
+# aperto da release-manual.yml. Il tag va sul commit di release, non su HEAD: se
+# nel frattempo è entrato altro, quel lavoro non finisce nella release.
+#
+# Il tag lo pusha il bot con GITHUB_TOKEN, che non avvia altri workflow: per
+# questo la release è richiamata qui (`uses`) e non da un trigger sul tag.
+# Il mirror GitLab parte da solo, perché il merge lo fa un utente (push a main).
+name: Tag di release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-tag
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.find.outputs.tag }}
+      sha: ${{ steps.find.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Commit di release nel push
+        id: find
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          # Con squash il commit è uno solo; con merge commit è nel ramo che il merge porta.
+          line=$(git log --format='%H %s' "$BEFORE..$AFTER" \
+            | grep -E ' chore\(release\)!?: v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
+          if [ -z "$line" ]; then
+            echo "Nessun commit di release in questo push: niente tag."
+            exit 0
+          fi
+          sha=${line%% *}
+          tag=$(printf '%s' "${line#* }" | sed -E 's/^chore\(release\)!?: //')
+          echo "Commit di release $sha → $tag" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  tag:
+    needs: detect
+    if: needs.detect.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Tag annotato sul commit di release
+        env:
+          TAG: ${{ needs.detect.outputs.tag }}
+          SHA: ${{ needs.detect.outputs.sha }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "::error::Il tag $TAG esiste già: non lo ricreo. Verifica la release."
+            exit 1
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a "$TAG" -m "$TAG" "$SHA"
+          git push origin "refs/tags/$TAG"
+
+  release:
+    needs: [detect, tag]
+    if: needs.detect.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    # Il job `aur` usa il secret AUR_SSH_PRIVATE_KEY.
+    secrets: inherit
+    with:
+      tag: ${{ needs.detect.outputs.tag }}
