@@ -5,7 +5,8 @@
     "config:recommended",
     ":semanticCommits",
     ":dependencyDashboard",
-    ":disableRateLimiting"
+    ":disableRateLimiting",
+    "helpers:pinGitHubActionDigests"
   ],
   "timezone": "Europe/Rome",
   "schedule": [
@@ -164,7 +165,7 @@
       "semanticCommitType": "build"
     },
     {
-      "description": "pnpm usato dai workflow di release (PNPM_VERSION).",
+      "description": "pnpm usato dai workflow e dall'azione di setup (una sola versione, in .github/actions/setup).",
       "matchDepNames": [
         "pnpm"
       ],
@@ -174,6 +175,19 @@
       "semanticCommitType": "ci",
       "semanticCommitScope": null,
       "commitMessageTopic": "pnpm dei workflow"
+    },
+    {
+      "description": "Immagine Docker del build di release: si fissa il digest, perché il tag wine si sposta.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "electronuserland/builder"
+      ],
+      "pinDigests": true,
+      "semanticCommitType": "ci",
+      "semanticCommitScope": null,
+      "commitMessageTopic": "immagine Docker del build"
     }
   ],
   "customManagers": [
@@ -188,6 +202,29 @@
       ],
       "depNameTemplate": "pnpm",
       "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "Versione di pnpm nell'azione di setup (input pnpm-version, default).",
+      "managerFilePatterns": [
+        "/^\\.github/actions/.+/action\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "pnpm-version:[\\s\\S]*?default:\\s*'(?<currentValue>[^']+)'"
+      ],
+      "depNameTemplate": "pnpm",
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "Immagine Docker del build di release (container nei workflow).",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "container:\\s*(?<depName>electronuserland/builder):(?<currentValue>[\\w.-]+)"
+      ],
+      "datasourceTemplate": "docker"
     }
   ]
 }
