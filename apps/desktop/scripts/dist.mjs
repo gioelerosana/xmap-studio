@@ -24,11 +24,19 @@ const configPath = path.resolve(desktopDir, 'electron-builder.yml');
 
 // Parsing degli argomenti CLI
 const args = process.argv.slice(2);
-const target = args.find((arg) => arg === 'linux' || arg === 'win');
+const target = args.find((arg) => arg === 'linux' || arg === 'win' || arg === 'mac');
 const skipBuild = args.includes('--skip-build');
 
 if (!target) {
-  console.error('Uso: node apps/desktop/scripts/dist.mjs <linux|win> [--skip-build]');
+  console.error('Uso: node apps/desktop/scripts/dist.mjs <linux|win|mac> [--skip-build]');
+  process.exit(1);
+}
+
+// macOS: build nativa per l'architettura del runner (arm64 o x64), senza universal:
+// @resvg/resvg-js installa solo il binario della piattaforma su cui gira pnpm.
+const macArch = process.arch;
+if (target === 'mac' && macArch !== 'arm64' && macArch !== 'x64') {
+  console.error(`[dist] ERRORE: architettura macOS non supportata: ${macArch}`);
   process.exit(1);
 }
 
@@ -283,6 +291,11 @@ if (target === 'linux') {
   }
 }
 
+if (target === 'mac') {
+  builderArgs.push('--mac', `--${macArch}`);
+  builderArgs.push(`-c.afterPack=${path.resolve(desktopDir, 'scripts/mac-adhoc-sign.cjs')}`);
+}
+
 console.log(`[dist] Invocazione electron-builder: ${builderBin} ${builderArgs.join(' ')}`);
 
 // Rimuovi ELECTRON_RUN_AS_NODE dall'ambiente per non interferire con il processo di packaging
@@ -302,20 +315,23 @@ try {
   }
 }
 
-// 7. Verifica finale dell'artefatto generato
-const expectedArtifact = target === 'linux'
-  ? path.resolve(releaseDir, `XMap-Studio-${version}-x86_64.AppImage`)
-  : path.resolve(releaseDir, `XMap-Studio-${version}-portable-x64.exe`);
+// 7. Verifica finale degli artefatti generati
+const expectedArtifacts = target === 'linux'
+  ? [path.resolve(releaseDir, `XMap-Studio-${version}-x86_64.AppImage`)]
+  : target === 'win'
+    ? [path.resolve(releaseDir, `XMap-Studio-${version}-portable-x64.exe`)]
+    : ['dmg', 'zip'].map((ext) => path.resolve(releaseDir, `XMap-Studio-${version}-${macArch}.${ext}`));
 
-if (!fs.existsSync(expectedArtifact)) {
-  console.error(`[dist] ERRORE: L'artefatto previsto non è stato trovato: ${expectedArtifact}`);
-  process.exit(1);
+for (const expectedArtifact of expectedArtifacts) {
+  if (!fs.existsSync(expectedArtifact)) {
+    console.error(`[dist] ERRORE: L'artefatto previsto non è stato trovato: ${expectedArtifact}`);
+    process.exit(1);
+  }
+  const stats = fs.statSync(expectedArtifact);
+  const sizeMb = (stats.size / (1024 * 1024)).toFixed(2);
+  console.log(`\n======================================================`);
+  console.log(`[dist] Build completata con successo!`);
+  console.log(`[dist] Artefatto: ${expectedArtifact}`);
+  console.log(`[dist] Dimensione: ${sizeMb} MB (${stats.size} byte)`);
+  console.log(`======================================================\n`);
 }
-
-const stats = fs.statSync(expectedArtifact);
-const sizeMb = (stats.size / (1024 * 1024)).toFixed(2);
-console.log(`\n======================================================`);
-console.log(`[dist] Build completata con successo!`);
-console.log(`[dist] Artefatto: ${expectedArtifact}`);
-console.log(`[dist] Dimensione: ${sizeMb} MB (${stats.size} byte)`);
-console.log(`======================================================\n`);

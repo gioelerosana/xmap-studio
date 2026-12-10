@@ -37,7 +37,7 @@
     "url": "https://xmap-studio.jshep.xyz/en/",
     "description": "Free and open source mind mapping app, compatible with the XMind format (.xmind), with native LaTeX equations.",
     "applicationCategory": "ProductivityApplication",
-    "operatingSystem": "Linux, Windows, Web",
+    "operatingSystem": "Linux, Windows, macOS, Web",
     "inLanguage": "en",
     "license": "https://opensource.org/licenses/MIT",
     "isAccessibleForFree": true,
@@ -152,6 +152,12 @@
             <h3>Windows</h3>
             <p>Portable executable: nothing to install, just run it.</p>
             <a class="btn" href="https://github.com/gioelerosana/xmap-studio/releases/latest">Download the exe</a>
+          </article>
+          <article class="card">
+            <h3>macOS</h3>
+            <p><code>.dmg</code> disk image for Apple Silicon Macs (arm64) and Intel Macs (x64): drag the app into Applications. It isn't signed by Apple yet: on first launch, from Terminal:</p>
+            <pre><code>xattr -dr com.apple.quarantine "/Applications/XMap Studio.app"</code></pre>
+            <a class="btn" href="https://github.com/gioelerosana/xmap-studio/releases/latest">Download the dmg</a>
           </article>
         </div>
       </div>
