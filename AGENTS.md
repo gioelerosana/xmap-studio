@@ -386,8 +386,9 @@ aggiungere file di build o cache al repository.
 Le versioni sono **`vYY.MAJOR.MINOR`** (anno a due cifre, release di
 funzionalità dell'anno, release di correzioni). **Una PR unita in `main` non
 produce nessuna release**: la release è un passo separato, lanciato a mano su
-richiesta dell'utente (§"Rilasciare"); versione, commit `chore(release): …`, tag
-e GitHub Release li scrive solo `release-manual.yml`. Regole complete in
+richiesta dell'utente (§"Rilasciare"); la versione la scrive solo
+`release-manual.yml`, che apre la PR `chore(release): vX`; tag e GitHub Release
+li fa `release-tag.yml` quando l'utente unisce quella PR. Regole complete in
 [`docs/RELEASE.md`](docs/RELEASE.md) §"Versioning".
 
 Per l'agente questo vuol dire:
@@ -463,9 +464,12 @@ o di un task. A quel punto:
    `minor` solo se l'utente indica il tipo o chiede di forzarlo). Parte solo da
    `main`;
 3. segui il run: `gh run list --workflow release-manual.yml --limit 1`, poi
-   `gh run watch <id>` / `gh run view <id>`. Se il riepilogo dice «niente da
-   rilasciare» non è un errore: riportalo all'utente e non forzare;
-4. riporta all'utente **versione, tag e link della GitHub Release**
+   `gh run watch <id>` / `gh run view <id>`. Il run apre la PR
+   `chore(release): vX` (il link è nel riepilogo). Se il riepilogo dice «niente
+   da rilasciare» non è un errore: riportalo all'utente e non forzare;
+4. chiedi all'utente di unire la PR di release (squash). Il merge avvia
+   `release-tag.yml`: tag e GitHub Release seguono da soli. Non unire la PR tu;
+5. riporta all'utente **versione, tag e link della GitHub Release**
    (`gh release view <tag> --json url`), oppure l'esito negativo con il log del
    passo fallito.
 
