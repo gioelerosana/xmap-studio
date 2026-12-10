@@ -119,7 +119,9 @@ jobs:
           } > "$RUNNER_TEMP/pr-body.md"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -a -m "chore(release): $TAG" -F "$RUNNER_TEMP/pr-body.md"
+          # `-m` e `-F` insieme non sono ammessi: oggetto e corpo vanno in un unico file.
+          { printf 'chore(release): %s\n\n' "$TAG"; cat "$RUNNER_TEMP/pr-body.md"; } > "$RUNNER_TEMP/commit-msg.txt"
+          git commit -a -F "$RUNNER_TEMP/commit-msg.txt"
           git push -u origin "release/$TAG"
           title="chore(release): $TAG"
           url=$(gh pr create --base main --head "release/$TAG" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md")
