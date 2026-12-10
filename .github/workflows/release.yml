@@ -35,8 +35,7 @@ permissions:
   contents: read
 
 env:
-  # Versione di pnpm con cui è stato generato pnpm-lock.yaml.
-  PNPM_VERSION: '12.27.0'
+  # La versione di pnpm sta nell'azione .github/actions/setup (input pnpm-version).
   # Il binario di Electron serve solo agli script di sviluppo: electron-builder
   # scarica da sé quello della piattaforma di destinazione.
   ELECTRON_SKIP_BINARY_DOWNLOAD: '1'

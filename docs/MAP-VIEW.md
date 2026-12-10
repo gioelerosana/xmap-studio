@@ -14,7 +14,7 @@ un SVG dentro l'app React.
 |---|---|
 | Collocazione | `MapView` (`apps/web/src/components/MapView.tsx`) è l'unica vista dell'app (la vista outliner è stata rimossa dalla UI; l'export outline resta nel core). |
 | Equazioni nei nodi | SVG MathJax (`renderLatexToSvg`) con cache per stringa LaTeX; immagini XMind da `resources/`. |
-| Interazione | Selezione, collapse/expand, pan, zoom, drag & drop dei blocchi, maniglie delle relazioni. Niente menu contestuale. |
+| Interazione | Selezione, collapse/expand, pan, zoom, drag & drop dei blocchi, maniglie delle relazioni. Il menu contestuale è stato aggiunto dopo questo piano (vedi §6). |
 | Dati | Il layout è alimentato dai **DTO** (`SheetDto`/`TopicView`), non dal modello. |
 
 ## 2. Architettura

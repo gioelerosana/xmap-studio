@@ -4,8 +4,8 @@ Il progetto è un workspace pnpm TypeScript.
 
 ## Prerequisiti
 
-- Node.js 20 o superiore
-- pnpm
+- Node.js alla versione di `.node-version` (26)
+- pnpm alla versione dell'azione `.github/actions/setup` (oggi 12.27.0)
 - Linux desktop per eseguire Electron con i dialoghi nativi
 
 ## Installazione e comandi
@@ -99,7 +99,7 @@ Apre le PR il lunedì mattina (ora di Roma), solo per versioni pubblicate da alm
   pesano giusto in una release: `fix(deps)` per le dipendenze di runtime (e per
   MathJax e React), `build(deps)` per Electron, electron-builder, Vite e
   Tailwind, `chore(deps)` per gli altri strumenti di sviluppo e per il
-  lockfile, `ci` per le azioni di GitHub e la `PNPM_VERSION` dei workflow.
+  lockfile, `ci` per le azioni di GitHub (fissate al digest, SHA) e la versione di pnpm nell'azione di setup; `build(deps)` anche per il digest dell'immagine Docker del build.
 - **Gruppi**: MathJax (i tre pacchetti alla stessa versione esatta), React,
   Tailwind, Vite, Electron, azioni di GitHub e, in un'unica PR, gli
   aggiornamenti non maggiori degli strumenti di sviluppo. Il lockfile si
@@ -110,6 +110,20 @@ Apre le PR il lunedì mattina (ora di Roma), solo per versioni pubblicate da alm
 
 Per verificare una modifica alla configurazione:
 `npx --package renovate -- renovate-config-validator --strict`.
+
+## Verifiche automatiche
+
+[`ci.yml`](../.github/workflows/ci.yml) gira su ogni PR verso `main` e su ogni
+push a `main`: installa dal lockfile, esegue `pnpm build` (ogni `tsc` fa da
+typecheck) e `pnpm test`. Il job si chiama **CI** ed è richiesto dalla
+protezione di `main`: una PR si unisce solo con «CI» e «Titolo PR» verdi.
+
+- **Lint** (Biome, [`biome.json`](../biome.json)): `pnpm lint` gira in CI ma
+  non blocca. Segnala soltanto; le regole si decidono a parte.
+- **Release**: `release.yml` riesegue build e test prima di pubblicare, sul
+  container di build (Node 24 con Wine, vedi il commento nel file).
+- **Protezione di `main`**: `release-manual.yml` committa la release su `main`
+  con il bot di GitHub Actions, che è l'unico bypass previsto.
 
 ## Convenzioni
 

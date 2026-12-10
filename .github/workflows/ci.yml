@@ -1,0 +1,43 @@
+# Verifiche su ogni PR verso main e su ogni push a main: installazione dal
+# lockfile, build di tutti i pacchetti (ogni `tsc` fa da typecheck), test del core.
+# Il job «CI» è richiesto dalla protezione di main: senza di lui la PR non si unisce.
+# Il lint (Biome, `pnpm lint`) segnala e non blocca: `continue-on-error`.
+# Versione di Node: `.node-version`, come in macos.yml; versione di pnpm: l'azione
+# .github/actions/setup.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Su una PR, un nuovo push annulla la verifica precedente; su main si lasciano finire.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci:
+    name: CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+      - uses: ./.github/actions/setup
+      - name: Build (con typecheck)
+        run: pnpm build
+      - name: Test
+        run: pnpm test
+      - name: Lint (solo segnalazioni)
+        continue-on-error: true
+        run: pnpm lint
