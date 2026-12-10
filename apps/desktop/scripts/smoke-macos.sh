@@ -3,14 +3,13 @@
 # si estrae e contiene un'app della architettura attesa che dichiara il tipo di file .xmind,
 # e l'app si avvia davvero: con XMAP_SMOKE_TEST=1 la UI deve montarsi e il processo uscire con 0.
 #
-#   bash apps/desktop/scripts/smoke-macos.sh <arm64|x64> <cartella release>
+#   bash apps/desktop/scripts/smoke-macos.sh arm64 <cartella release>
 set -euo pipefail
 
-arch="${1:?architettura attesa: arm64 o x64}"
+arch="${1:?architettura attesa: arm64}"
 release="${2:?cartella con dmg e zip}"
 case "$arch" in
   arm64) expected_lipo=arm64 ;;
-  x64) expected_lipo=x86_64 ;;
   *) echo "architettura non valida: $arch" >&2; exit 1 ;;
 esac
 

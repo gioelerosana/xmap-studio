@@ -32,10 +32,10 @@ if (!target) {
   process.exit(1);
 }
 
-// macOS: build nativa per l'architettura del runner (arm64 o x64), senza universal:
+// macOS: solo Apple Silicon (arm64), build nativa senza universal:
 // @resvg/resvg-js installa solo il binario della piattaforma su cui gira pnpm.
 const macArch = process.arch;
-if (target === 'mac' && macArch !== 'arm64' && macArch !== 'x64') {
+if (target === 'mac' && macArch !== 'arm64') {
   console.error(`[dist] ERRORE: architettura macOS non supportata: ${macArch}`);
   process.exit(1);
 }

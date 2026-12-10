@@ -55,7 +55,7 @@ iPad, senza scaricare un file a ogni salvataggio. Dettagli in
 ## Installa
 
 Per il desktop scarica l'**AppImage** (Linux), l'**exe portable** (Windows) o il
-**dmg** (macOS: `arm64` per Mac con Apple Silicon, `x64` per Mac Intel) dalle
+**dmg** (macOS, solo Mac con Apple Silicon) dalle
 [Release](https://github.com/gioelerosana/xmap-studio/releases). Il dmg non è
 ancora firmato da Apple: al primo avvio, da Terminale,
 `xattr -dr com.apple.quarantine "/Applications/XMap Studio.app"` (dettagli in
