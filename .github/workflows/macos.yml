@@ -1,0 +1,98 @@
+# Build e smoke test dell'app macOS su runner macOS nativi: arm64 (Apple Silicon) e
+# x64 (Intel). Ogni architettura si builda sul proprio runner, così pnpm installa il
+# binario nativo di @resvg/resvg-js e non serve un'app universal.
+#
+# Per architettura produce in apps/desktop/release/:
+#   - XMap-Studio-<versione>-<arch>.dmg   installazione con trascinamento in Applicazioni
+#   - XMap-Studio-<versione>-<arch>.zip   archivio, usato anche dallo smoke test
+#   - SHA256SUMS-macos-<arch>.txt
+# Lo smoke test (apps/desktop/scripts/smoke-macos.sh) monta il dmg, controlla lo zip e
+# avvia l'app verificando che la UI si monti. Senza firma Apple l'app è firmata ad hoc
+# (apps/desktop/scripts/mac-adhoc-sign.cjs): al primo avvio serve `xattr` (docs/RELEASE.md).
+#
+# Gira sulle PR verso main, a mano, e da release.yml (input `tag`, come gli altri build).
+name: macOS
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag di versione da compilare (vuoto fuori dalle release)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  # Versione di pnpm con cui è stato generato pnpm-lock.yaml (come in release.yml).
+  PNPM_VERSION: '12.27.0'
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+jobs:
+  build:
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x64
+            runner: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+      - uses: ./.github/actions/setup
+      - name: Controllo tag/versione
+        if: inputs.tag != ''
+        env:
+          TAG: ${{ inputs.tag }}
+        run: node scripts/check-release-version.mjs "$TAG"
+      - name: Test
+        run: pnpm test
+      - name: Firma Apple (solo con i secret)
+        env:
+          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$MAC_CERT_P12" ]; then
+            echo "CSC_LINK=$MAC_CERT_P12" >> "$GITHUB_ENV"
+            echo "CSC_KEY_PASSWORD=$MAC_CERT_PASSWORD" >> "$GITHUB_ENV"
+            echo "APPLE_ID=$APPLE_ID" >> "$GITHUB_ENV"
+            echo "APPLE_APP_SPECIFIC_PASSWORD=$APPLE_APP_SPECIFIC_PASSWORD" >> "$GITHUB_ENV"
+            echo "APPLE_TEAM_ID=$APPLE_TEAM_ID" >> "$GITHUB_ENV"
+            echo "Firma con identità Apple configurata: notarizzazione attiva se ci sono le credenziali."
+          else
+            echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
+            echo "::notice::Secret Apple assenti: build non firmata, firma ad hoc."
+          fi
+      - name: Build dmg e zip
+        run: pnpm dist:mac
+      - name: Checksum
+        working-directory: apps/desktop/release
+        run: shasum -a 256 XMap-Studio-*-${{ matrix.arch }}.dmg XMap-Studio-*-${{ matrix.arch }}.zip > SHA256SUMS-macos-${{ matrix.arch }}.txt
+      - name: Smoke test dell'app
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: bash apps/desktop/scripts/smoke-macos.sh "$ARCH" apps/desktop/release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: xmap-studio-macos-${{ matrix.arch }}
+          path: |
+            apps/desktop/release/XMap-Studio-*-${{ matrix.arch }}.dmg
+            apps/desktop/release/XMap-Studio-*-${{ matrix.arch }}.zip
+            apps/desktop/release/SHA256SUMS-macos-${{ matrix.arch }}.txt
+          if-no-files-found: error

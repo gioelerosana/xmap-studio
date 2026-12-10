@@ -8,13 +8,15 @@
 # Nei lanci manuali su un branch non c'è un tag da confrontare: il controllo
 # tag/versione si salta, build e test girano comunque.
 #
-# Produce tre artefatti, allegati alla GitHub Release del tag (nei lanci
+# Produce gli artefatti allegati alla GitHub Release del tag (nei lanci
 # manuali restano scaricabili dalla pagina del run):
 #   - XMap-Studio-<versione>-portable-x64.exe   Windows, eseguibile portable
 #   - XMap-Studio-<versione>-x86_64.AppImage    Linux, AppImage, con il suo
 #     `.zsync` per l'aggiornamento differenziale (apps/desktop/scripts/appimage-zsync.mjs)
 #   - xmap-studio-<versione>-linux-x86_64.tar.gz   Arch Linux, app precompilata
 #     senza Electron (packaging/arch/build-tarball.sh)
+#   - XMap-Studio-<versione>-{arm64,x64}.dmg e .zip   macOS, una coppia per
+#     architettura, buildate e testate da macos.yml (job `macos`, richiamato qui)
 # Dopo la Release, il job `aur` pubblica xmap-studio-bin su AUR, che scarica
 # quel tarball (packaging/arch/README.md). Serve il secret AUR_SSH_PRIVATE_KEY:
 # senza, il job lo segnala e non pubblica.
@@ -115,9 +117,16 @@ jobs:
             apps/desktop/release/SHA256SUMS-${{ matrix.target }}.txt
           if-no-files-found: error
 
+  macos:
+    uses: ./.github/workflows/macos.yml
+    # Firma e notarizzazione Apple, se configurate (secret MAC_CERT_P12, APPLE_ID, …).
+    secrets: inherit
+    with:
+      tag: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name || '') }}
+
   release:
     if: inputs.tag || github.ref_type == 'tag'
-    needs: build
+    needs: [build, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
