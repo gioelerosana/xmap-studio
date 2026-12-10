@@ -8,6 +8,8 @@ dist/
 **/dist/
 *.AppImage
 apps/desktop/release/
+# Build Android: non si versionano (l'output è generato, il sorgente non è nel repo)
+apps/android/build/
 
 # Backup e file temporanei generati dall'app durante il salvataggio
 .xmap-studio/

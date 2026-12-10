@@ -316,13 +316,15 @@ nativo con il LaTeX corretto.
 - Editing supportato: testo, note, etichette, marker e link dei blocchi (i task
   presenti nel file si leggono e si conservano, ma non si modificano più);
   aggiunta, eliminazione (con i figli), spostamento (riordino/riannidamento) e
-  struttura (relazioni, cornici, sommari). Restano fuori scope il rich text, la
-  registrazione audio e l'editor di temi (il colore del ramo è supportato).
+  struttura (relazioni, cornici, sommari). Restano fuori scope il rich text e la
+  registrazione audio. Il tema del foglio si modifica dall'editor «Tema del
+  foglio…» (colori, font, forme, linee); il colore del ramo è supportato.
 - Il desktop Electron confronta l'hash del file prima di sovrascriverlo e
   richiede conferma se XMind è aperto. Il browser non può ispezionare i processi
   del sistema; con un `FileSystemFileHandle` confronta comunque l'hash del file.
 - MathJax e parte del layout vengono calcolati nel renderer React: mappe grandi
   o formule pesanti possono causare pause. Non sono ancora spostati in un
   worker.
-- La build web segnala un bundle JavaScript principale sopra 500 kB e moduli
-  Node esternalizzati. La build riesce; resta lavoro di packaging/performance.
+- La build web non segnala avvisi di dimensione. Il bundle principale pesa circa
+  218 kB; MathJax e i glifi sono chunk separati tra 0,5 e 1,5 MB, caricati solo
+  quando servono.
