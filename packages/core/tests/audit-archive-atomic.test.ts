@@ -1,4 +1,4 @@
-import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -43,6 +43,7 @@ describe('atomicWrite: permessi e collegamenti', () => {
 
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
     expect([...readFileSync(real)]).toEqual([9]);
-    expect(report.backup?.startsWith(path.join(realDir, '.xmap-studio'))).toBe(true);
+    // Su macOS tmpdir() sta sotto /var, che è un link a /private/var: il backup usa il percorso reale.
+    expect(report.backup?.startsWith(path.join(realpathSync(realDir), '.xmap-studio'))).toBe(true);
   });
 });
