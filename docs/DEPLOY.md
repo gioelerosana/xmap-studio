@@ -63,7 +63,7 @@ Due strade, entrambe senza toccare il codice:
     controllo di `WRANGLER_CI_MATCH_TAG` (`The name in your wrangler.jsonc file
     must match the name of your Worker`).
   - Branch di produzione: `main`. Nessun segreto su GitHub.
-  - Versione di Node: la fissa `.node-version` nella radice (24, come la CI). Senza,
+  - Versione di Node: la fissa `.node-version` nella radice (26, la LTS corrente; la release usa il Node dell'immagine `electronuserland/builder`). Senza,
     l'immagine di build può usare Node 18, su cui TypeScript 7 e Vite 8 non partono.
   - Per le PR, la configurazione richiede il blocco `"previews": {}` in `wrangler.jsonc`.
 - **GitHub Actions** con `cloudflare/wrangler-action` e un API token
