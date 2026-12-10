@@ -308,6 +308,7 @@ xmap-studio/
 ├── .github/workflows/
 │   ├── release-manual.yml        # release a richiesta (workflow_dispatch): versione, tag
 │   ├── pr-title.yml              # controllo del formato del titolo dei PR
+│   ├── ci.yml                    # su PR e main: build, test, lint (solo segnalazioni); il job «CI» è richiesto
 │   ├── release.yml               # build e GitHub Release di un tag vYY.MAJOR.MINOR
 │   ├── pages.yml                 # pubblica site/ su GitHub Pages
 │   ├── mirror.yml                # copia di `main` su GitLab (mirror)
