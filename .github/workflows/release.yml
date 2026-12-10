@@ -16,8 +16,8 @@
 #     `.zsync` per l'aggiornamento differenziale (apps/desktop/scripts/appimage-zsync.mjs)
 #   - xmap-studio-<versione>-linux-x86_64.tar.gz   Arch Linux, app precompilata
 #     senza Electron (packaging/arch/build-tarball.sh)
-#   - XMap-Studio-<versione>-{arm64,x64}.dmg e .zip   macOS, una coppia per
-#     architettura, buildate e testate da macos.yml (job `macos`, richiamato qui)
+#   - XMap-Studio-<versione>-arm64.dmg e .zip   macOS (solo Apple Silicon),
+#     buildate e testate da macos.yml (job `macos`, richiamato qui)
 # Dopo la Release, il job `aur` pubblica xmap-studio-bin su AUR, che scarica
 # quel tarball (packaging/arch/README.md). Serve il secret AUR_SSH_PRIVATE_KEY:
 # senza, il job lo segnala e non pubblica.

@@ -1,8 +1,8 @@
-# Build e smoke test dell'app macOS su runner macOS nativi: arm64 (Apple Silicon) e
-# x64 (Intel). Ogni architettura si builda sul proprio runner, così pnpm installa il
-# binario nativo di @resvg/resvg-js e non serve un'app universal.
+# Build e smoke test dell'app macOS su un runner macOS nativo arm64 (Apple Silicon):
+# pnpm installa il binario nativo di @resvg/resvg-js e non serve un'app universal.
+# I Mac Intel (x64) non sono supportati.
 #
-# Per architettura produce in apps/desktop/release/:
+# Produce in apps/desktop/release/:
 #   - XMap-Studio-<versione>-<arch>.dmg   installazione con trascinamento in Applicazioni
 #   - XMap-Studio-<versione>-<arch>.zip   archivio, usato anche dallo smoke test
 #   - SHA256SUMS-macos-<arch>.txt
@@ -41,8 +41,6 @@ jobs:
         include:
           - arch: arm64
             runner: macos-15
-          - arch: x64
-            runner: macos-15-intel
     steps:
       - uses: actions/checkout@v7
         with:

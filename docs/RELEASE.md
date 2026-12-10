@@ -137,7 +137,7 @@ Job:
 | `build (windows)` | build | `pnpm dist:win` → `XMap-Studio-<versione>-portable-x64.exe` (+ `SHA256SUMS-windows.txt`) |
 | `build (linux)` | build | `pnpm dist:linux` → `XMap-Studio-<versione>-x86_64.AppImage`, poi `appimage-zsync.mjs` (update information + `.AppImage.zsync`, `zsync` installato nel job) (+ `SHA256SUMS-linux.txt`, calcolato dopo) |
 | `build (arch)` | build | `pnpm dist:arch` → `xmap-studio-<versione>-linux-x86_64.tar.gz`, app precompilata senza Electron per Arch (+ `SHA256SUMS-arch.txt`) |
-| `macos` | build | richiama [`macos.yml`](../.github/workflows/macos.yml) su runner macOS (`macos-15` arm64, `macos-15-intel` x64): `pnpm test`, `pnpm dist:mac` → `XMap-Studio-<versione>-<arch>.dmg` e `.zip`, smoke test dell'app (`apps/desktop/scripts/smoke-macos.sh`), `SHA256SUMS-macos-<arch>.txt` |
+| `macos` | build | richiama [`macos.yml`](../.github/workflows/macos.yml) su runner macOS (`macos-15`, arm64): `pnpm test`, `pnpm dist:mac` → `XMap-Studio-<versione>-<arch>.dmg` e `.zip`, smoke test dell'app (`apps/desktop/scripts/smoke-macos.sh`), `SHA256SUMS-macos-<arch>.txt` |
 | `release` | release | solo sui tag: crea la GitHub Release del tag (note generate dai commit) e allega gli artefatti e i checksum |
 | `aur` | aur | solo sui tag: pubblica `xmap-studio-bin` su AUR (`packaging/arch/aur-publish.sh`, container `archlinux:base-devel`); senza il secret `AUR_SSH_PRIVATE_KEY` emette un warning e non pubblica |
 
@@ -164,7 +164,7 @@ rilancia la release: uscirà la versione successiva.
 ```bash
 pnpm dist:linux     # apps/desktop/release/XMap-Studio-<v>-x86_64.AppImage
 pnpm dist:win       # apps/desktop/release/XMap-Studio-<v>-portable-x64.exe
-pnpm dist:mac       # su macOS: apps/desktop/release/XMap-Studio-<v>-<arm64|x64>.{dmg,zip}
+pnpm dist:mac       # su macOS: apps/desktop/release/XMap-Studio-<v>-arm64.{dmg,zip}
 ```
 
 Entrambi eseguono `pnpm build`, preparano una cartella di staging con
@@ -204,10 +204,10 @@ i user namespace non privilegiati non sono disponibili.
 
 ### macOS
 
-`pnpm dist:mac` builda l'architettura del Mac su cui gira (`arm64` o `x64`, mai
-universal): il binario `resvg` della piattaforma lo installa pnpm, quindi ogni
-build è nativa. Il workflow `macos.yml` fa lo stesso su due runner, uno per
-architettura, a ogni PR verso `main` e nelle release.
+`pnpm dist:mac` builda solo per Apple Silicon (`arm64`, mai universal): il
+binario `resvg` della piattaforma lo installa pnpm, quindi la build è nativa. I
+Mac Intel (x64) non sono supportati. Il workflow `macos.yml` fa lo stesso su un
+runner arm64, a ogni PR verso `main` e nelle release.
 
 Senza firma Apple l'app è firmata **ad hoc** dall'hook
 `apps/desktop/scripts/mac-adhoc-sign.cjs` (Apple Silicon non avvia un bundle
@@ -291,7 +291,7 @@ delle impostazioni e un toast quando c'è una versione nuova.
 | AppImage Linux (+ `.zsync`) | `apps/desktop/release/` | sì (GitHub Release del tag) |
 | Exe portable Windows | `apps/desktop/release/` | sì (GitHub Release del tag) |
 | Tarball Arch (`xmap-studio-bin`) | `apps/desktop/release/` | sì (GitHub Release del tag, e AUR) |
-| dmg e zip macOS (arm64 e x64) | `apps/desktop/release/` | sì (GitHub Release del tag) |
+| dmg e zip macOS (arm64) | `apps/desktop/release/` | sì (GitHub Release del tag) |
 
 ## Pacchetto Arch Linux
 
