@@ -326,5 +326,5 @@ nativo con il LaTeX corretto.
   o formule pesanti possono causare pause. Non sono ancora spostati in un
   worker.
 - La build web non segnala avvisi di dimensione. Il bundle principale pesa circa
-  218 kB; MathJax e i glifi sono chunk separati da oltre 1 MB, caricati solo quando
-  servono.
+  218 kB; MathJax e i glifi sono chunk separati tra 0,5 e 1,5 MB, caricati solo
+  quando servono.
