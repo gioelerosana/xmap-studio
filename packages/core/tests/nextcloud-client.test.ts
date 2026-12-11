@@ -196,6 +196,26 @@ describe('NextcloudClient.list', () => {
     expect(entries.map((entry) => entry.isDirectory)).toEqual([true, true, false, false]);
   });
 
+  it('ordina i nomi con i numeri in ordine naturale (9 prima di 10)', async () => {
+    const base = '/nextcloud/remote.php/dav/files/joe/Corso';
+    const file = (name: string) =>
+      `<d:response><d:href>${base}/${encodeURIComponent(name)}</d:href><d:propstat><d:prop><d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
+    const names = ['10 - Strutture.xmind', '1 - Relazioni.xmind', '9 - Logica.xmind', '2 - Relazioni binarie.xmind'];
+    const listing = `<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:">
+ <d:response><d:href>${base}/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+ ${names.map(file).join('\n ')}
+</d:multistatus>`;
+    const { transport } = fakeTransport(() => xml(listing));
+    const entries = await new NextcloudClient(ACCOUNT, transport).list('/Corso');
+    expect(entries.map((entry) => entry.name)).toEqual([
+      '1 - Relazioni.xmind',
+      '2 - Relazioni binarie.xmind',
+      '9 - Logica.xmind',
+      '10 - Strutture.xmind',
+    ]);
+  });
+
   it('rispetta il sottopercorso del server nella radice WebDAV', async () => {
     const { transport } = fakeTransport(() => xml(MULTISTATUS));
     const client = new NextcloudClient(ACCOUNT, transport);
