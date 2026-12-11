@@ -185,7 +185,10 @@ export class NextcloudClient {
     private readonly transport: NextcloudTransport
   ) {}
 
-  /** Contenuto di una cartella (PROPFIND Depth 1), senza la cartella stessa: cartelle prima, poi file, per nome. */
+  /**
+   * Contenuto di una cartella (PROPFIND Depth 1), senza la cartella stessa:
+   * cartelle prima, poi file, per nome in ordine naturale (`9 - …` prima di `10 - …`).
+   */
   async list(dir: string): Promise<NextcloudEntry[]> {
     const folder = `/${dir.replace(/^\/+|\/+$/g, '')}`;
     const response = await this.dav(folder === '/' ? '/' : `${folder}/`, {
@@ -475,9 +478,16 @@ function davRootOf(account: Pick<NextcloudAccount, 'server' | 'userId'>): string
   return `${serverPath}/remote.php/dav/files/${account.userId}`;
 }
 
+/**
+ * Ordine naturale: i numeri nei nomi si confrontano per valore, come in
+ * Nextcloud e nei file manager. Con il confronto solo testuale `10 - …`
+ * finiva fra `1 - …` e `2 - …`, lontano da dove l'utente lo cerca.
+ */
+const NAME_COLLATOR = new Intl.Collator('it', { sensitivity: 'base', numeric: true });
+
 function compareEntries(a: NextcloudEntry, b: NextcloudEntry): number {
   if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1;
-  return a.name.localeCompare(b.name, 'it', { sensitivity: 'base' });
+  return NAME_COLLATOR.compare(a.name, b.name);
 }
 
 /** Contenuto di tutti gli elementi `<prefisso:name>…</prefisso:name>` (anche annidati nel testo). */
