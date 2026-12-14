@@ -54,9 +54,9 @@ jobs:
     # Linux) e le librerie di electron-builder. Il tag `wine` è quello con cui
     # la build è stata provata (Node 24, Wine 11); se un aggiornamento
     # dell'immagine rompe la build, fissa un tag o un digest preciso.
-    container: electronuserland/builder:wine
+    container: electronuserland/builder:wine@sha256:f3a8d451994c881d0972e7b1846ee4d4fdc15eb41fc6b1f350b38cbf99ca90fe
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.tag || github.ref }}
       - uses: ./.github/actions/setup
@@ -73,7 +73,7 @@ jobs:
   build:
     needs: verify
     runs-on: ubuntu-latest
-    container: electronuserland/builder:wine
+    container: electronuserland/builder:wine@sha256:f3a8d451994c881d0972e7b1846ee4d4fdc15eb41fc6b1f350b38cbf99ca90fe
     strategy:
       matrix:
         include:
@@ -90,7 +90,7 @@ jobs:
             pattern: xmap-studio-*-linux-x86_64.tar.gz
             extra: ''
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.tag || github.ref }}
       - uses: ./.github/actions/setup
@@ -108,7 +108,7 @@ jobs:
       - name: Checksum
         working-directory: apps/desktop/release
         run: sha256sum ${{ matrix.pattern }} > SHA256SUMS-${{ matrix.target }}.txt
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: xmap-studio-${{ matrix.target }}
           path: |
@@ -131,7 +131,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: dist
           merge-multiple: true
@@ -154,7 +154,7 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.tag || github.ref }}
       - name: Pubblicazione su AUR
