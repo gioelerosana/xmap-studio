@@ -37,9 +37,14 @@ function precacheManifest(): Plugin {
         .sort();
       const hash = createHash('sha256');
       for (const file of files) hash.update(file).update(readFileSync(path.join(outDir, file)));
+      // I dizionari del controllo ortografico (~2 MB) non si precacheano: si
+      // scaricano solo quando il controllo è attivo e il service worker li mette
+      // in cache al primo uso (handleAsset in sw.js). Restano nell'hash, così un
+      // loro cambiamento fa comunque ruotare la versione della cache.
+      const precache = files.filter((file) => !file.startsWith('dictionaries/'));
       const sw = readFileSync(swPath, 'utf8')
         .replace('__XMAP_BUILD__', hash.digest('hex').slice(0, 12))
-        .replace('__XMAP_PRECACHE__', JSON.stringify(files));
+        .replace('__XMAP_PRECACHE__', JSON.stringify(precache));
       writeFileSync(swPath, sw);
     },
   };
