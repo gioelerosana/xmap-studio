@@ -2,11 +2,14 @@
 // qui: i file .xmind restano locali e le richieste a Nextcloud (`/nc/`) vanno
 // sempre in rete.
 //
-// All'installazione mette in cache l'intera build (elenco iniettato da
+// All'installazione mette in cache la build (elenco iniettato da
 // `vite build`, vedi `precacheManifest` in vite.config.ts): così l'app parte
-// offline anche se è stata aperta una sola volta. Prima i bundle JS/CSS finivano
-// in cache solo se richiesti a SW già attivo, cosa che sulla PWA di iPadOS (che
-// ha storage separato da Safari) al primo avvio non succede.
+// offline anche se è stata aperta una sola volta. I dizionari del controllo
+// ortografico sono esclusi dal precache: si scaricano solo se il controllo è
+// attivo e finiscono in cache runtime al primo uso (handleAsset qui sotto).
+// Prima i bundle JS/CSS finivano in cache solo se richiesti a SW già attivo,
+// cosa che sulla PWA di iPadOS (che ha storage separato da Safari) al primo
+// avvio non succede.
 const VERSION = '__XMAP_BUILD__';
 const PRECACHE = /** @type {string[]} */ (__XMAP_PRECACHE__);
 const CACHE = `xmap-studio-${VERSION}`;

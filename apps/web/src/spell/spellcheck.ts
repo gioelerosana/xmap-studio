@@ -5,7 +5,8 @@
  * Il caricamento è asincrono e a pezzi (il dizionario italiano ha ~95 000
  * radici): l'interfaccia non si blocca, e finché i dizionari non sono pronti
  * semplicemente non si segnala nulla. Un dizionario si scarica una volta per
- * sessione; offline arriva dalla cache della PWA come il resto della build.
+ * sessione; offline arriva dalla cache runtime del service worker dopo il primo
+ * utilizzo online (non fa parte del precache della build, vedi vite.config.ts).
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { HunspellDictionary, SpellChecker, normalizeIgnoredWord, splitInlineMath } from '@xmap/core';

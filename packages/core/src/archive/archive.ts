@@ -30,20 +30,18 @@ export async function sha256HexAsync(data: Uint8Array | string): Promise<string>
   return pureSha256(bytes);
 }
 
-function pureSha256(bytes: Uint8Array): string {
-  function rightRotate(value: number, amount: number) {
-    return (value >>> amount) | (value << (32 - amount));
-  }
-
+/**
+ * Costanti di SHA-256 (FIPS 180-4): parti frazionarie delle radici dei primi 64
+ * numeri primi. Sono fisse: si calcolano una volta al caricamento del modulo
+ * invece che a ogni hash. `SHA256_H` è lo stato iniziale, da copiare: l'algoritmo
+ * lo modifica durante il calcolo.
+ */
+const { K: SHA256_K, H: SHA256_H } = (() => {
   const mathPow = Math.pow;
   const maxWord = mathPow(2, 32);
-  const words: number[] = [];
-  const asciiBitLength = bytes.length * 8;
-
   const K: number[] = [];
   const H: number[] = [];
-
-  let isComposite: Record<number, boolean> = {};
+  const isComposite: Record<number, boolean> = {};
   for (let candidate = 2, primeCounter = 0; primeCounter < 64; candidate++) {
     if (!isComposite[candidate]) {
       for (let i = candidate * candidate; i < 312; i += candidate) {
@@ -56,6 +54,19 @@ function pureSha256(bytes: Uint8Array): string {
       primeCounter++;
     }
   }
+  return { K, H };
+})();
+
+function pureSha256(bytes: Uint8Array): string {
+  function rightRotate(value: number, amount: number) {
+    return (value >>> amount) | (value << (32 - amount));
+  }
+
+  const words: number[] = [];
+  const asciiBitLength = bytes.length * 8;
+
+  const K = SHA256_K;
+  const H = SHA256_H.slice();
 
   for (let i = 0; i < bytes.length; i++) {
     words[i >> 2] |= bytes[i] << ((3 - (i % 4)) * 8);

@@ -1,4 +1,5 @@
 import { relationshipGeometry } from './relationship.js';
+import { LruCache } from '../lru.js';
 import {
   SheetDto,
   SheetTheme,
@@ -350,15 +351,15 @@ export interface NodeSizeInput {
  * mandare a capo un titolo costa, e a ogni modifica il layout rimisura tutti i
  * blocchi, quasi tutti invariati. Si svuota quando cambia la misura del testo.
  */
-const nodeSizeCache = new Map<string, { w: number; h: number }>();
 const NODE_SIZE_CACHE_MAX = 20000;
+const nodeSizeCache = new LruCache<string, { w: number; h: number }>(NODE_SIZE_CACHE_MAX);
 /**
  * Ultima misura di ogni blocco per id, con i campi da cui dipende. A ogni modifica
  * il layout rimisura tutta la mappa: confrontare una decina di campi costa molto
  * meno che costruire e cercare la chiave JSON di `nodeSizeCache`, che resta come
  * secondo livello (blocchi nuovi, undo, blocchi uguali con id diversi).
  */
-const sizeById = new Map<string, { inputs: SizeInputs; size: Size }>();
+const sizeById = new LruCache<string, { inputs: SizeInputs; size: Size }>(NODE_SIZE_CACHE_MAX);
 
 /** Svuota le dimensioni calcolate con una misura del testo ormai superata. */
 function invalidateSizeCaches(): void {
@@ -394,7 +395,6 @@ export function estimateNodeSize(node: NodeSizeInput, overrideWidth?: number | n
   const hit = nodeSizeCache.get(key);
   if (hit) return { w: hit.w, h: hit.h };
   const size = computeNodeSize(node, overrideWidth);
-  if (nodeSizeCache.size >= NODE_SIZE_CACHE_MAX) nodeSizeCache.clear();
   nodeSizeCache.set(key, size);
   return { w: size.w, h: size.h };
 }
@@ -599,7 +599,6 @@ function measureMapNode(node: MapNode): Size {
   const cached = sizeById.get(node.id);
   if (cached !== undefined && sameSizeInputs(cached.inputs, node)) return cached.size;
   const size = estimateNodeSize(node);
-  if (sizeById.size >= NODE_SIZE_CACHE_MAX) sizeById.clear();
   sizeById.set(node.id, { inputs: sizeInputsOf(node), size });
   return size;
 }

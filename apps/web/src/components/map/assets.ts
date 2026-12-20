@@ -1,4 +1,4 @@
-import { inlineMathFontSize, renderLatexToSvg, titleBaseFontPx, type Layout } from '@xmap/core';
+import { LruCache, inlineMathFontSize, renderLatexToSvg, titleBaseFontPx, type Layout } from '@xmap/core';
 import { FORMULA_COLOR, nodeLook, TEXT_ON_DARK, TEXT_ON_LIGHT } from './nodeLook.js';
 
 const MIME_BY_EXTENSION = new Map<string, string>([
@@ -37,6 +37,14 @@ function mimeTypeOf(src: string): string {
   return MIME_BY_EXTENSION.get(extension) ?? 'image/png';
 }
 
+/**
+ * Data URL già costruiti per risorsa, con i byte da cui derivano: tra un layout e
+ * il successivo l'archivio è immutabile, quindi si riusa la stringa invece di
+ * riconcatenare tutto il base64. Il confronto per riferimento sui byte evita di
+ * riusare l'URL di una risorsa omonima di un altro file aperto.
+ */
+const resourceUrlCache = new LruCache<string, { bytes: Uint8Array; url: string }>(200);
+
 /** Data URL delle risorse immagine / PNG referenziate dai blocchi, una volta per `imageSrc`. */
 export function buildResourceUrls(
   layout: Layout | null,
@@ -45,13 +53,28 @@ export function buildResourceUrls(
   const map = new Map<string, string>();
   if (!layout) return map;
   for (const node of layout.nodes) {
-    if (!node.imageSrc || map.has(node.imageSrc)) continue;
-    const bytes = resourceResolver(node.imageSrc);
+    const src = node.imageSrc;
+    if (!src || map.has(src)) continue;
+    const bytes = resourceResolver(src);
     if (!bytes) continue;
-    map.set(node.imageSrc, `data:${mimeTypeOf(node.imageSrc)};base64,${base64Of(bytes)}`);
+    const cached = resourceUrlCache.get(src);
+    if (cached && cached.bytes === bytes) {
+      map.set(src, cached.url);
+      continue;
+    }
+    const url = `data:${mimeTypeOf(src)};base64,${base64Of(bytes)}`;
+    resourceUrlCache.set(src, { bytes, url });
+    map.set(src, url);
   }
   return map;
 }
+
+/**
+ * SVG delle formule già colorati, per sorgente+dimensione+colore: a ogni modifica
+ * il layout ricostruisce la mappa dei blocchi, ma le formule invariate non vanno
+ * ri-renderizzate né ri-colorate (un replaceAll su SVG anche grandi).
+ */
+const coloredFormulaCache = new LruCache<string, string>(500);
 
 /** SVG vettoriali delle formule LaTeX, per blocco, colorati in base al tema e al riempimento. */
 export function buildFormulaSvgCache(layout: Layout | null, darkMode: boolean): Map<string, string> {
@@ -61,18 +84,25 @@ export function buildFormulaSvgCache(layout: Layout | null, darkMode: boolean): 
   const theme = darkMode ? 'dark' : 'light';
   for (const node of layout.nodes) {
     const latex = node.latex;
-    if (latex) {
-      try {
-        const res = renderLatexToSvg(latex, inlineMathFontSize(titleBaseFontPx(node.depth, node.textStyle)));
-        if (!res.error && res.svg) {
-          const look = nodeLook(node, darkMode);
-          const color = !look.solid ? FORMULA_COLOR[theme] : look.textLight ? TEXT_ON_DARK : TEXT_ON_LIGHT;
-          const coloredSvg = res.svg.replaceAll('currentColor', color);
-          cache.set(node.id, coloredSvg);
-        }
-      } catch {
-        // Glifi ancora in caricamento: la formula resta sorgente finché il chiamante non ricalcola con la nuova versione di MathJax.
+    if (!latex) continue;
+    const emPx = inlineMathFontSize(titleBaseFontPx(node.depth, node.textStyle));
+    const look = nodeLook(node, darkMode);
+    const color = !look.solid ? FORMULA_COLOR[theme] : look.textLight ? TEXT_ON_DARK : TEXT_ON_LIGHT;
+    const key = `${latex}::${emPx.toFixed(2)}::${color}`;
+    const cached = coloredFormulaCache.get(key);
+    if (cached !== undefined) {
+      cache.set(node.id, cached);
+      continue;
+    }
+    try {
+      const res = renderLatexToSvg(latex, emPx);
+      if (!res.error && res.svg) {
+        const coloredSvg = res.svg.replaceAll('currentColor', color);
+        coloredFormulaCache.set(key, coloredSvg);
+        cache.set(node.id, coloredSvg);
       }
+    } catch {
+      // Glifi ancora in caricamento: la formula resta sorgente finché il chiamante non ricalcola con la nuova versione di MathJax.
     }
   }
   return cache;
