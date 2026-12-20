@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useMathJaxReady, useMathJaxVersion } from '../../mathReady.js';
 import {
+  LruCache,
   inlineMathFontSize,
   splitInlineMath,
   renderLatexToSvg,
@@ -16,13 +17,12 @@ interface InlineSvg {
   error: string | null;
 }
 
-/** Cache per le formule matematiche renderizzate per non ricalcolare MathJax (solo esiti definitivi). */
-const inlineSvgCache = new Map<string, InlineSvg>();
 /** Limite della cache: una sessione lunga di editing di formule non deve farla crescere senza fine. */
 const INLINE_SVG_CACHE_MAX = 2000;
+/** Cache per le formule matematiche renderizzate per non ricalcolare MathJax (solo esiti definitivi). */
+const inlineSvgCache = new LruCache<string, InlineSvg>(INLINE_SVG_CACHE_MAX);
 
 function rememberInlineSvg(key: string, entry: InlineSvg): void {
-  if (inlineSvgCache.size >= INLINE_SVG_CACHE_MAX) inlineSvgCache.clear();
   inlineSvgCache.set(key, entry);
 }
 

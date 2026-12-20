@@ -1,4 +1,5 @@
 import { CODE_RENDERER, XmapError } from '../errors.js';
+import { LruCache } from '../lru.js';
 import type { MathJaxConvert, MathJaxOutcome } from './mathjax-engine.js';
 
 export interface RenderResult {
@@ -19,8 +20,8 @@ let notifyScheduled = false;
 /** Tentativi massimi di `renderLatexToSvgAsync` (uno per file di glifi mancante). */
 const MAX_GLYPH_RETRIES = 10;
 
-const renderCache = new Map<string, RenderResult>();
 const MAX_CACHE_SIZE = 1000;
+const renderCache = new LruCache<string, RenderResult>(MAX_CACHE_SIZE);
 
 /**
  * Carica il motore MathJax (import dinamico, una volta sola). Va atteso prima
@@ -114,9 +115,6 @@ export function renderLatexToSvg(
 }
 
 function remember(cacheKey: string, result: RenderResult): RenderResult {
-  if (renderCache.size >= MAX_CACHE_SIZE) {
-    renderCache.clear();
-  }
   renderCache.set(cacheKey, result);
   return result;
 }

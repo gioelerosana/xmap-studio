@@ -1,4 +1,4 @@
-import { setTextMeasurer } from '@xmap/core';
+import { LruCache, setTextMeasurer } from '@xmap/core';
 import { themeFontStack } from './components/map/themeFont.js';
 
 /**
@@ -14,14 +14,13 @@ export function installTextMeasurer(): void {
   if (!ctx) return;
   const family =
     getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim() || 'system-ui, sans-serif';
-  const cache = new Map<string, number>();
+  const cache = new LruCache<string, number>(20000);
   setTextMeasurer((text, fontSizePx, bold, themeFamily) => {
     const key = `${bold ? 'b' : 'n'}${fontSizePx}|${themeFamily ?? ''}|${text}`;
     const hit = cache.get(key);
     if (hit !== undefined) return hit;
     ctx.font = `${bold ? 700 : 400} ${fontSizePx}px ${themeFontStack(themeFamily, family)}`;
     const width = ctx.measureText(text).width;
-    if (cache.size > 20000) cache.clear();
     cache.set(key, width);
     return width;
   });
