@@ -15,9 +15,9 @@
     "@xmap/core": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "electron": "^45.8.1",
     "electron-builder": "^26.18.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
